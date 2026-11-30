@@ -6780,32 +6780,36 @@
       cont.querySelectorAll('.dg-tramo.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
       detalle.innerHTML = '<strong>' + escDesglose(v.clienta) + '</strong> · ' + usdDesglose(v.cash) + ' · ' + escDesglose(v.fecha)
         + '<br>' + escDesglose(v.producto) + ' · ' + escDesglose(v.pago) + (v.source ? ' · Fuente: ' + escDesglose(v.source) : '')
-        + '<br>Agendó: ' + escDesglose(v.setter || v.closer || sin) + (v.setter && v.closer && v.setter !== v.closer ? ' · Cerró: ' + escDesglose(v.closer) : (v.closer ? ' · Agendó y cerró' : ''));
+        + (v.cuota ? '<br>Cobro de cuota de una venta anterior' : '<br>Agendó: ' + escDesglose(v.setter || v.closer || sin) + (v.setter && v.closer && v.setter !== v.closer ? ' · Cerró: ' + escDesglose(v.closer) : (v.closer ? ' · Agendó y cerró' : '')));
     };
     cont.querySelectorAll('.dg-tramo').forEach(b => { b.addEventListener('mouseenter', () => mostrar(b)); b.addEventListener('focus', () => mostrar(b)); b.addEventListener('click', () => mostrar(b)); });
   }
   function pintarDesglose(data){
     // Quién vendió: la setter/chatter que cerró el pago y, si no hay, el closer (ej. las ventas por DM de Gianie).
-    const ventas = (data.ventas || []).map(v => Object.assign({ vendio: v.setter || v.closer }, v));
+    // Cobros de cuotas (columna "Tipo de pago" = Cuota en la pestaña Ventas): son pagos de ventas anteriores, no se le cuentan como venta a nadie.
+    const CUOTAS = 'Cuotas de ventas anteriores';
+    const esCuota = (v) => /cuota/i.test(v.pago || '');
+    const ventas = (data.ventas || []).map(v => Object.assign({ vendio: esCuota(v) ? CUOTAS : v.setter || v.closer, cerro: esCuota(v) ? CUOTAS : v.closer, cuota: esCuota(v) }, v));
     const sin = 'Sin asignar';
     const agrupar = (campo) => {
       const g = {};
       ventas.forEach(v => { const k = v[campo] || sin; (g[k] = g[k] || { cash: 0, n: 0 }); g[k].cash += v.cash; g[k].n++; });
-      return { g, orden: Object.keys(g).sort((a, b) => (a === sin) - (b === sin) || g[b].cash - g[a].cash) };
+      return { g, orden: Object.keys(g).sort((a, b) => (a === sin) - (b === sin) || (a === CUOTAS) - (b === CUOTAS) || g[b].cash - g[a].cash) };
     };
     const total = ventas.reduce((a, v) => a + v.cash, 0);
     const tarjetas = (titulo, r) => '<div style="grid-column:1/-1;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);">' + titulo + '</div>'
       + r.orden.map(k => '<div class="kpi-card"><div class="kpi-label">' + escDesglose(k) + '</div><div class="kpi-value">' + usdDesglose(r.g[k].cash) + '</div><div style="font-size:12px;color:var(--text-dim);margin-top:4px;">' + r.g[k].n + (r.g[k].n === 1 ? ' cobro' : ' cobros') + '</div></div>').join('');
     document.getElementById('desgloseResumen').innerHTML = ventas.length
-      ? tarjetas('Por quien agendó (se lleva el cash)', agrupar('vendio'))
-        + (ventas.some(v => v.closer) ? tarjetas('Cerradas por la closer', (() => { const r = agrupar('closer'); r.orden = r.orden.filter(k => k !== sin); return r; })()) : '')
+      ? tarjetas('Ventas nuevas y cuotas', (() => { const g = {}; ventas.forEach(v => { const k = v.cuota ? 'Cobros de cuotas' : 'Ventas nuevas'; (g[k] = g[k] || { cash: 0, n: 0 }); g[k].cash += v.cash; g[k].n++; }); return { g, orden: ['Ventas nuevas', 'Cobros de cuotas'].filter(k => g[k]) }; })())
+        + tarjetas('Por quien agendó (se lleva el cash)', agrupar('vendio'))
+        + (ventas.some(v => v.cerro) ? tarjetas('Cerradas por la closer', (() => { const r = agrupar('cerro'); r.orden = r.orden.filter(k => k !== sin); return r; })()) : '')
       : '';
     const celda = (v) => v ? escDesglose(v) : '<span style="color:var(--text-dim)">' + sin + '</span>';
     // La tabla va con lo más reciente arriba (a igual fecha, la fila más abajo en el Tracker va primero).
     const ventasTabla = ventas.map((v, i) => ({ v, i })).sort((a, b) => fechaOrden(b.v.fecha) - fechaOrden(a.v.fecha) || b.i - a.i).map(x => x.v);
     document.getElementById('desgloseBody').innerHTML = ventasTabla.map(v =>
       '<tr><td style="white-space:nowrap">' + escDesglose(v.fecha) + '</td><td>' + escDesglose(v.clienta) + '</td><td>' + escDesglose(v.producto) + '</td><td>' + escDesglose(v.pago) +
-      '</td><td>' + escDesglose(v.source) + '</td><td style="white-space:nowrap">' + usdDesglose(v.cash) + '</td><td>' + (v.closer ? escDesglose(v.closer) : '<span style="color:var(--text-dim)">—</span>') + '</td><td>' + celda(v.setter || (v.closer ? '—' : '')) + '</td></tr>').join('')
+      '</td><td>' + escDesglose(v.source) + '</td><td style="white-space:nowrap">' + usdDesglose(v.cash) + '</td><td>' + (v.closer && !v.cuota ? escDesglose(v.closer) : '<span style="color:var(--text-dim)">—</span>') + '</td><td>' + (v.cuota ? '<span style="color:var(--text-dim)">—</span>' : celda(v.setter || (v.closer ? '—' : ''))) + '</td></tr>').join('')
       + (ventas.length ? '<tr><td><strong>Total</strong></td><td></td><td></td><td></td><td></td><td><strong>' + usdDesglose(total) + '</strong></td><td></td><td></td></tr>' : '');
     pintarGraficoDesglose(ventas, sin);
     // Orgánico vs anuncios: el mismo gráfico, una fila por fuente (cada tramo es una venta; mismo detalle al tocar).
