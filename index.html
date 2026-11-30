@@ -2162,7 +2162,7 @@
         </div>
         <div class="chart-legend" style="display:flex; gap:18px; flex-wrap:wrap; margin-top:10px; font-size:12px; color:var(--text-dim);">
           <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#e9c46a;margin-right:6px;"></i>Leads</span>
-          <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#5b8def;margin-right:6px;"></i>Llamadas</span>
+          <span id="funnelLeyendaLlamadas"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#5b8def;margin-right:6px;"></i>Llamadas</span>
           <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#a78bfa;margin-right:6px;"></i>Agendadas</span>
           <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fb7185;margin-right:6px;"></i>Shows</span>
           <span><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd39a;margin-right:6px;"></i>Cierres</span>
@@ -4095,7 +4095,7 @@
     const cashPrev = cash == null ? (tot.ventas || 0) + (tot.ventasWebinar || 0) : cash;
     // Mismas fuentes que las tarjetas de este mes: llamadas y agendadas de Métricas (Tracker) si ese mes tiene filas,
     // y cierres = llamadas + webinar. Antes el mes pasado salía de GHL y sin el webinar, y el "llevas X%" no cuadraba.
-    let llamPrev = tot.llamadas || 0, agPrev = tot.agendadas || 0;
+    let llamPrev = 0, agPrev = tot.agendadas || 0; // llamadas: solo las del Tracker, nunca las de GHL
     try {
       const filasPrev = (await obtenerFilasTracker()).filter(f => f.fecha.getFullYear() === pa && f.fecha.getMonth() === pm);
       if(filasPrev.length){ llamPrev = filasPrev.reduce((s, f) => s + f.llamadas, 0); agPrev = filasPrev.reduce((s, f) => s + f.agendadas, 0); }
@@ -6912,6 +6912,9 @@
     return t.trim().toLowerCase();
   }
   let filasTrackerCache = null;
+  // Llamadas por día ('AAAA-MM-DD' -> total) según el Tracker (salientes de Zoom). Suma TODAS las filas de cada fecha.
+  // Se guarda aparte de la caché para que el gráfico no quede en cero mientras se vuelve a leer el Sheet.
+  let llamadasTrackerDia = new Map();
   async function obtenerFilasTracker(){
     if(filasTrackerCache) return filasTrackerCache;
     try {
@@ -6964,6 +6967,14 @@
         });
       }
       filasTrackerCache = datos;
+      if(datos.length){
+        const porDia = new Map();
+        datos.forEach(f => {
+          const k = f.fecha.getFullYear() + '-' + String(f.fecha.getMonth() + 1).padStart(2, '0') + '-' + String(f.fecha.getDate()).padStart(2, '0');
+          porDia.set(k, (porDia.get(k) || 0) + (f.llamadas || 0));
+        });
+        llamadasTrackerDia = porDia;
+      }
     } catch(e){
       console.warn('No se pudo leer el Google Sheet del tracker:', e);
       filasTrackerCache = [];
@@ -8380,6 +8391,7 @@
         pintarShows(showsTracker);
       }
       // Llamadas: salen de Zoom (columna Leads del Tracker). Agendadas: lo que cargan las setters en Métricas (GHL solo cuenta las tarjetas que alguien movió de etapa y se queda corto).
+      data.totales.llamadas = null; // nunca se muestran las de GHL: si el Tracker no tiene el mes, queda un guion
       try {
         const filasSetters = ((await filasP) || []).filter(f => f.fecha.getFullYear() === anio && f.fecha.getMonth() === mes);
         if(pedido !== ghlPedidoActual) return;
@@ -8388,7 +8400,8 @@
           data.totales.agendadas = filasSetters.reduce((a, f) => a + f.agendadas, 0);
         }
       } catch(e){}
-      fijarValorNumero('ghlLlamadas', data.totales.llamadas.toLocaleString('es-AR'));
+      if(funnelPorDiaDatos) renderFunnelChart();
+      fijarValorNumero('ghlLlamadas', data.totales.llamadas == null ? '–' : data.totales.llamadas.toLocaleString('es-AR'));
       fijarValorNumero('ghlAgendadas', data.totales.agendadas.toLocaleString('es-AR'));
       fijarValorNumero('ghlShows', data.totales.shows.toLocaleString('es-AR'));
       fijarValorNumero('ghlCierres', ((data.totales.cierres || 0) + (data.totales.cierresWebinar || 0)).toLocaleString('es-AR'));
@@ -8444,7 +8457,7 @@
         const tarjetas = fuentes.map(([nombre, f]) => `
         <div class="breakdown-card">
           <h4>${escapeHtml(nombre)}</h4>
-          <div class="breakdown-stat-row"><span class="label">Llamadas</span><span class="val">${f.llamadas.toLocaleString('es-AR')}</span></div>
+          <div class="breakdown-stat-row" data-oculto="1"><span class="label">Llamadas</span><span class="val">${f.llamadas.toLocaleString('es-AR')}</span></div>
           <div class="breakdown-stat-row"><span class="label">Agendadas</span><span class="val">${f.agendadas.toLocaleString('es-AR')}</span></div>
           <div class="breakdown-stat-row"><span class="label">Shows</span><span class="val">${f.shows.toLocaleString('es-AR')}</span></div>
           <div class="breakdown-stat-row"><span class="label">Cierres</span><span class="val">${f.cierres.toLocaleString('es-AR')}</span></div>
@@ -8512,10 +8525,12 @@
 
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 20000);
+    const filasP = obtenerFilasTracker().catch(() => null); // las llamadas del gráfico salen del Tracker
     try {
       const res = await fetch(`${WORKER_URL}/funnel-por-dia?start=${start}&end=${end}`, { signal: ctrl.signal });
       const data = await res.json();
       if(!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      await filasP;
       if(pedido !== funnelPedidoActual) return;
 
       funnelPorDiaDatos = data;
@@ -8550,11 +8565,16 @@
         if(d < 0 || d >= dias) continue;
         const origen = filtro === 'Todas' ? fila : fila.porFuente[filtro];
         if(!origen) continue;
-        out.llamadas[d] += origen.llamadas;
         out.agendadas[d] += origen.agendadas;
         out.shows[d] += origen.shows;
         out.cierres[d] += origen.cierres;
       }
+    }
+    // Llamadas: las del Tracker (Zoom), no las de GHL. No vienen separadas por pipeline: con un filtro elegido no se muestran.
+    out.sinLlamadas = filtro !== 'Todas';
+    if(!out.sinLlamadas){
+      const { anio, mes } = mesElegidoAYyyyMm();
+      for(let d = 0; d < dias; d++) out.llamadas[d] = llamadasTrackerDia.get(`${anio}-${String(mes + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`) || 0;
     }
     // Shows y cierres de la pestaña "Shows" del Tracker (GHL no los ve si el equipo no mueve la etapa): por día, el mayor entre ambos.
     if(showsTabActual && showsTabActual.anio === ctxMes.anio && showsTabActual.mes === ctxMes.mes){
@@ -8681,6 +8701,7 @@
     }
     renderFacturacion();
     const s = seriesFunnel(funnelFiltro);
+    document.getElementById('funnelLeyendaLlamadas')?.toggleAttribute('data-oculto', s.sinLlamadas);
     drawFunnelChart('chartFunnel', 'tooltipFunnel', s, ctxMes.anio, ctxMes.mes);
     try { renderLeadsV2(); } catch(e){ console.warn('Leads v2', e); }
   }
@@ -8692,7 +8713,8 @@
     const n = series.llamadas.length;
     const W = 1000, H = 280, padL = 40, padB = 24, padT = 10;
 
-    const todoCero = SERIES_FUNNEL.every(m => series[m.key].every(v => v === 0));
+    const visibles = SERIES_FUNNEL.filter(m => !(m.key === 'llamadas' && series.sinLlamadas));
+    const todoCero = visibles.every(m => series[m.key].every(v => v === 0));
     if(todoCero){
       const base = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       base.setAttribute('x1', padL); base.setAttribute('x2', W - 10);
@@ -8709,7 +8731,7 @@
       return;
     }
 
-    let maxVal = Math.max(1, ...SERIES_FUNNEL.flatMap(m => series[m.key]));
+    let maxVal = Math.max(1, ...visibles.flatMap(m => series[m.key]));
     maxVal = Math.max(5, Math.ceil(maxVal / 5) * 5);
 
     for(let g = 0; g <= 5; g++){
@@ -8729,7 +8751,7 @@
     function xAt(i){ return padL + (W - padL - 20) * (n <= 1 ? 0 : i / (n - 1)); }
     function yAt(v){ return padT + (H - padT - padB) * (1 - v / maxVal); }
 
-    SERIES_FUNNEL.forEach(m => {
+    visibles.forEach(m => {
       const pts = series[m.key].map((v, i) => [xAt(i), yAt(v)]);
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('d', smoothPath(pts));
@@ -8782,7 +8804,7 @@
       const diaSemana = DIAS_SEMANA[new Date(anio, mes, i + 1).getDay()];
       tooltip.innerHTML = `
         <div class="tt-day">${extra.dia ? extra.dia(i) : 'Día ' + (i + 1) + ' · ' + diaSemana}</div>
-        ${SERIES_FUNNEL.map(m => `<div class="tt-val" style="color:${m.color}">${m.texto}: ${series[m.key][i].toLocaleString('es-AR')}</div>`).join('')}
+        ${visibles.map(m => `<div class="tt-val" style="color:${m.color}">${m.texto}: ${series[m.key][i].toLocaleString('es-AR')}</div>`).join('')}
       `;
       const wrapWidth = svg.parentElement.clientWidth;
       const pxRatio = wrapWidth / W;
@@ -8870,13 +8892,14 @@
     const mapa = new Map();
     const vacio = () => ({ leads: 0, llamadas: 0, agendadas: 0, shows: 0, cierres: 0 });
     if(funnelPorDiaDatos){
-      for(const [f, fila] of Object.entries(funnelPorDiaDatos.dias)){ const o = vacio(); o.llamadas = fila.llamadas || 0; o.agendadas = fila.agendadas || 0; o.shows = fila.shows || 0; o.cierres = fila.cierres || 0; mapa.set(f, o); }
+      for(const [f, fila] of Object.entries(funnelPorDiaDatos.dias)){ const o = vacio(); o.agendadas = fila.agendadas || 0; o.shows = fila.shows || 0; o.cierres = fila.cierres || 0; mapa.set(f, o); }
     }
     Object.values(leadsExtra).forEach(ex => { if(ex && ex.dias) for(const [f, v] of Object.entries(ex.dias)){ const o = mapa.get(f) || vacio(); o.leads = v.total || 0; mapa.set(f, o); } });
     const sf = seriesFunnel('Todas'), { anio, mes } = mesElegidoAYyyyMm();
     for(let d = 0; d < sf.llamadas.length; d++){
       mapa.set(`${anio}-${String(mes + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`, { leads: sf.leads[d], llamadas: sf.llamadas[d], agendadas: sf.agendadas[d], shows: sf.shows[d], cierres: sf.cierres[d] });
     }
+    llamadasTrackerDia.forEach((n, k) => { const o = mapa.get(k) || vacio(); o.llamadas = n; mapa.set(k, o); }); // llamadas: Tracker (Zoom)
     return mapa;
   }
   async function pedirLeadsMes(y, m){
@@ -8932,7 +8955,7 @@
       dia: (i) => `${DIAS_SEMANA[diasSel[i].getDay()]} ${corto(diasSel[i])}`,
       eje: (i) => (i % paso === 0 || i === diasSel.length - 1) ? (diasSel.length <= 8 ? DIAS_SEMANA[diasSel[i].getDay()].slice(0, 3) + ' ' + diasSel[i].getDate() : String(diasSel[i].getDate())) : '',
     });
-    document.getElementById('statusLeads2').textContent = 'Datos en vivo desde GHL · ' + etiquetaSel + ' comparado con ' + prevTxt;
+    document.getElementById('statusLeads2').textContent = 'Datos en vivo · ' + etiquetaSel + ' comparado con ' + prevTxt;
     try { pintarOrigenLeads(diasSel, diasPrev, prevTxt); } catch(e){ console.warn('Origen de leads', e); }
   }
   // ¿De dónde vienen los leads? Por canal: si entró por un anuncio de pago (UTM de Meta) y por qué funnel (viejo o dorado).
