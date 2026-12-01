@@ -574,7 +574,17 @@
   .ret-vsel button{ background:rgba(255,255,255,.05); border:1px solid var(--border); color:var(--text-dim); font:inherit; font-size:12.5px; padding:6px 12px; border-radius:999px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
   .ret-vsel button i{ width:10px; height:10px; border-radius:50%; display:inline-block; }
   .ret-vsel button.on{ color:var(--cream); border-color:rgba(247,134,152,.7); background:rgba(247,134,152,.12); }
-  #retVideo{ width:100%; border-radius:12px; background:#000; display:block; max-height:72vh; }
+  #retVideo{ width:100%; border-radius:12px; background:#000; display:block; max-height:56vh; }
+  /* Retención a lo largo del video, justo arriba de la VSL: mismo largo que el video y una línea que avanza con él. */
+  .ret-mini{ background:rgba(255,255,255,.04); border:1px solid var(--border); border-radius:12px; padding:12px 14px 8px; }
+  .ret-mini:empty{ display:none; }
+  .ret-mini-top{ display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .ret-mini-pct{ font-size:30px; font-weight:800; line-height:1; color:var(--cream); }
+  .ret-mini-sub{ font-size:12px; color:var(--text-dim); margin-top:4px; }
+  .ret-mini-prom{ text-align:right; font-size:12px; color:var(--text-dim); }
+  .ret-mini-prom b{ display:block; font-size:18px; color:var(--cream); }
+  .ret-mini svg{ display:block; width:100%; height:86px; margin-top:10px; cursor:pointer; }
+  .ret-mini-eje{ display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); margin-top:3px; }
   .ret-vlectura{ font-size:13px; line-height:1.5; color:var(--text-dim); min-height:40px; }
   .ret-vlectura b{ color:var(--cream); }
   .ret-caidas{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12.5px; color:var(--text-dim); }
@@ -1744,6 +1754,7 @@
         <div class="ret-der">
           <div class="ret-der-tit">Ver el video</div>
           <div class="ret-vsel" id="retVSel"></div>
+          <div class="ret-mini" id="retMini"></div>
           <video id="retVideo" controls playsinline preload="metadata"></video>
           <div class="ret-vlectura" id="retVLectura">Dale play al video, o tocá un punto de la curva, para ver cuánta gente seguía viendo en ese segundo.</div>
           <div class="ret-caidas" id="retCaidas"></div>
@@ -4778,7 +4789,7 @@
   function retPintarVideo(series){
     const con = series.filter(x => x.k !== 't' && x.n);
     const sel = document.getElementById('retVSel');
-    if(!con.length){ sel.innerHTML = ''; document.getElementById('retCaidas').innerHTML = ''; return; }
+    if(!con.length){ sel.innerHTML = ''; document.getElementById('retCaidas').innerHTML = ''; document.getElementById('retMini').innerHTML = ''; return; }
     if(!con.some(x => x.k === retVerSel)) retVerSel = con.slice().sort((a, b) => b.n - a.n)[0].k;
     sel.innerHTML = con.map(x => `<button type="button" data-k="${x.k}" class="${x.k === retVerSel ? 'on' : ''}"><i style="background:${x.color}"></i>${x.nombre}</button>`).join('');
     sel.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { retVerSel = b.dataset.k; retPintarVideo(retGeom.series); retPosMarca(); }));
@@ -4790,6 +4801,48 @@
     caidas.sort((a, b) => b.c - a.c);
     document.getElementById('retCaidas').innerHTML = caidas.length ? 'Donde más se fueron: ' + caidas.slice(0, 3).sort((a, b) => a.i - b.i).map(x => `<button type="button" data-s="${(x.i - 1) * paso}">${retMin((x.i - 1) * paso)}–${retMin(x.i * paso)} · se fueron ${x.c} de ${s.n}</button>`).join('') : '';
     document.querySelectorAll('#retCaidas button').forEach(b => b.addEventListener('click', () => retIrA(+b.dataset.s)));
+    retPintarMini();
+  }
+  // Largo del video elegido (hasta que carga, se usa hasta dónde llegan los datos).
+  function retLargo(s){ const el = retVid(); return el && isFinite(el.duration) && el.duration ? el.duration : s.h.length * retGeom.paso; }
+  // Cuántas personas seguían viendo en el segundo t: pasado el último tramo al que llegó alguien, nadie.
+  function retQuedan(s, t){
+    const i = Math.floor(t / retGeom.paso);
+    return i < s.h.length ? (s.h[i] || 0) : 0;
+  }
+  function retPintarMini(){
+    const caja = document.getElementById('retMini'), s = retSerieSel();
+    if(!caja) return;
+    if(!s){ caja.innerHTML = ''; return; }
+    const paso = retGeom.paso, dur = retLargo(s), W = 400, H = 86;
+    const X = (seg) => Math.min(1, seg / dur) * W, Y = (c) => 3 + (1 - Math.min(1, c / s.n)) * (H - 4);
+    const P = s.h.map((c, i) => [X(i * paso), Y(c || 0)]).filter((p, i) => i * paso <= dur);
+    const fin = s.h.length * paso; // desde aquí ya no queda nadie
+    if(fin < dur) P.push([X(fin - 0.01), P[P.length - 1][1]], [X(fin), Y(0)], [W, Y(0)]);
+    else P.push([W, P[P.length - 1][1]]);
+    const linea = P.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    // Tiempo promedio mirado: cada tramo alcanzado suma su duración (el último, a la mitad). Es una aproximación por tramos.
+    const prom = Math.min(dur, (s.h.slice(1).reduce((a, c) => a + (c || 0), 0) * paso) / s.n + paso / 2);
+    caja.innerHTML = `<div class="ret-mini-top">
+        <div><div class="ret-mini-pct" id="retMiniPct"></div><div class="ret-mini-sub" id="retMiniSub"></div></div>
+        <div class="ret-mini-prom">En promedio miran<b>≈ ${retMin(prom)} <small>de ${retMin(dur)}</small></b></div>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" id="retMiniSvg" role="img" aria-label="Retención a lo largo del video">
+        <path d="${linea} L${W} ${H} L0 ${H} Z" fill="${s.color}" fill-opacity="0.18"/>
+        <path d="${linea}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <line id="retMiniMarca" x1="0" x2="0" y1="0" y2="${H}" stroke="#f7ece9" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="ret-mini-eje"><span>0:00</span><span>${retMin(dur / 2)}</span><span>${retMin(dur)}</span></div>`;
+    const svg = document.getElementById('retMiniSvg');
+    svg.addEventListener('click', (ev) => { const r = svg.getBoundingClientRect(); retIrA((ev.clientX - r.left) / r.width * dur); });
+  }
+  function retMarcarMini(s, t){
+    const pct = document.getElementById('retMiniPct'), sub = document.getElementById('retMiniSub'), m = document.getElementById('retMiniMarca');
+    if(!pct || !sub || !m) return;
+    const cuantas = retQuedan(s, t), x = Math.min(1, t / retLargo(s)) * 400;
+    pct.textContent = retPct(cuantas, s.n);
+    sub.textContent = 'seguían viendo en el ' + retMin(t) + ' (' + cuantas + ' de ' + s.n + ')';
+    m.setAttribute('x1', x); m.setAttribute('x2', x);
   }
   function retIrA(seg){
     const el = retVid(); if(!el || !el.src) return;
@@ -4806,11 +4859,13 @@
     if(!s){ m.style.display = 'none'; return; }
     const x = retGeom.X(t);
     m.setAttribute('x1', x); m.setAttribute('x2', x); m.style.display = '';
-    const i = Math.min(s.h.length - 1, Math.floor(t / retGeom.paso)), cuantas = s.h[i] || 0;
+    const cuantas = retQuedan(s, t);
+    retMarcarMini(s, t);
     lec.innerHTML = `Minuto <b>${retMin(t)}</b> · en <b>${s.nombre}</b> seguían viendo <b>${retPct(cuantas, s.n)}</b> (${cuantas} de ${s.n} que le dieron play).`;
   }
   {
     const el = retVid();
+    el.addEventListener('loadedmetadata', () => { if(retGeom) retPintarMini(); }); // ya se sabe el largo real: se redibuja con él
     ['timeupdate', 'seeked', 'loadedmetadata'].forEach(ev => el.addEventListener(ev, retPosMarca));
   }
   function dibujarRetencion(){
