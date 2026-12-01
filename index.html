@@ -7416,10 +7416,14 @@
     const ventasAdsRoas = hayVentasTab ? ventasTab.filter(v => /ads/i.test(v.source || '')).reduce((a, v) => a + (v.cash || 0), 0) : totVentasAds;
     // Ventas del mes = clientas distintas en la pestaña Ventas (una clienta que paga en cuotas cuenta una vez por mes).
     const clientaClave = v => String(v.clienta || '').trim().toLowerCase();
-    const ventasMesN = hayVentasTab ? new Set(ventasTab.map(clientaClave).filter(Boolean)).size : totCierres;
-    const ventasAdsN = hayVentasTab ? new Set(ventasTab.filter(v => /ads/i.test(v.source || '')).map(clientaClave).filter(Boolean)).size : totCierresAds;
-    document.getElementById('mateTicket').textContent = (hayVentasTab || huboDatos) ? money(ventasRoas, ventasMesN) : '–';
-    cashMesRevenue = { anio, mes, cash: ventasRoas };
+    // Desde noviembre 2026 las cuotas suman al cash y nada más: CAC, ticket e ingreso por show cuentan solo ventas nuevas (cuentaComoCierre).
+    const sinCuotas = hayVentasTab && cierresDesdeVentas(claveDeMes(anio, mes));
+    const nuevasTab = sinCuotas ? ventasTab.filter(cuentaComoCierre) : [];
+    const cashNuevas = nuevasTab.reduce((a, v) => a + (v.cash || 0), 0);
+    const ventasMesN = sinCuotas ? nuevasTab.length : hayVentasTab ? new Set(ventasTab.map(clientaClave).filter(Boolean)).size : totCierres;
+    const ventasAdsN = sinCuotas ? nuevasTab.filter(v => /ads/i.test(v.source || '')).length : hayVentasTab ? new Set(ventasTab.filter(v => /ads/i.test(v.source || '')).map(clientaClave).filter(Boolean)).size : totCierresAds;
+    document.getElementById('mateTicket').textContent = (hayVentasTab || huboDatos) ? money(sinCuotas ? cashNuevas : ventasRoas, ventasMesN) : '–';
+    cashMesRevenue = { anio, mes, cash: sinCuotas ? cashNuevas : ventasRoas }; // 3. ingreso por show, sin cuotas
     pintarRevenueShow();
     document.getElementById('adsGasto').textContent = huboDatosAds ? '$' + Math.round(totGastoAds).toLocaleString('es-AR') : '–';
     document.getElementById('adsRoasAds').textContent = huboDatosAds ? roas(ventasAdsRoas, totGastoAds) : '–';
@@ -7448,6 +7452,14 @@
   }
 
   // Revenue por show = cash del mes (pestaña Ventas) ÷ shows (GHL o pestaña Shows, el mayor). Se llama cuando llega cualquiera de los dos.
+  // Costo por agenda = gasto en ads ÷ agendadas del mes. Se pinta cuando llega cualquiera de los dos datos.
+  let agendasMes = null; // { anio, mes, n }
+  function pintarCostoAgenda(){
+    const el = document.getElementById('adsTabCostoAgenda'); if(!el) return;
+    const d = adsTabDatos, a = agendasMes;
+    const ok = d && d.huboDatosAds && a && a.anio === d.anio && a.mes === d.mes && a.n > 0;
+    el.textContent = ok ? '$' + (d.totGastoAds / a.n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–';
+  }
   let cashMesRevenue = null;
   function pintarRevenueShow(){
     const el = document.getElementById('mateRevenueShow'); if(!el) return;
@@ -7487,8 +7499,7 @@
     document.getElementById('adsTabCpc').textContent = ok && d.totClics > 0 ? dec(d.totGastoAds / d.totClics) : '–';
     document.getElementById('adsTabCplMeta').textContent = ok && d.totLeadsMeta > 0 ? dec(d.totGastoAds / d.totLeadsMeta) : '–';
     document.getElementById('adsTabClicLead').textContent = ok && d.totClics > 0 && d.totLeadsMeta > 0 ? (d.totLeadsMeta / d.totClics * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%' : '–';
-    const agendas = parseInt(String((document.getElementById('ghlAgendadas') || {}).textContent || '').replace(/\D/g, ''), 10) || 0;
-    document.getElementById('adsTabCostoAgenda').textContent = ok && agendas > 0 ? dinero(d.totGastoAds / agendas) : '–';
+    pintarCostoAgenda();
     // CPR = gasto ÷ resultados (lo que Meta cuenta como resultado de la campaña); si no se cargaron, se usan los leads.
     const resTot = d.totResultados > 0 ? d.totResultados : d.totLeadsMeta;
     document.getElementById('adsTabResultados').textContent = ok && resTot > 0 ? resTot.toLocaleString('es-AR') : '–';
@@ -7633,6 +7644,13 @@
   const acumular = (arr) => { let s = 0; return arr.map(v => (s += v || 0)); };
   const equipo = { mes: '', ventas: [], shows: [], pendiente: false };
   const usdEq = (n) => '$' + Math.round(n || 0).toLocaleString('es-AR');
+  // Cobros sin persona en ese rol, separando las cuotas de lo que de verdad quedó sin anotar.
+  function sinPersonaEq(rol){
+    const suma = (l) => l.reduce((a, x) => a + (x.cash || 0), 0);
+    const cuotas = suma(equipo.ventas.filter(x => x.cuota));
+    const resto = suma(equipo.ventas.filter(x => !x.cuota && !String(x[rol] || '').trim()));
+    return { cuotas, resto };
+  }
   const pctEq = (a, b) => b > 0 && a <= b ? Math.round(a / b * 100) + '%' : '';
   let ultimoMapaSetters = null, ultimoMapaClosers = null;
   async function asegurarDatosEquipo(){
@@ -7642,7 +7660,8 @@
     equipo.pendiente = true;
     try {
       const data = JSON.parse(await fetchTextConTimeout(LECCIONES_WRITE_URL + '?action=ventasDesglose&mes=' + anio + '-' + String(mes + 1).padStart(2, '0'), 20000));
-      equipo.ventas = data.status === 'ok' ? (data.ventas || []) : [];
+      // Una cuota suma al cash del mes pero no es de ningún closer ni setter: se marca y se le quitan los nombres en las vistas del equipo.
+      equipo.ventas = data.status === 'ok' ? (data.ventas || []).map(v => esCobroCuota(v) ? Object.assign({}, v, { cuota: true, closer: '', setter: '' }) : v) : [];
       equipo.mes = clave;
     } catch(e){ equipo.ventas = []; equipo.mes = clave; }
     equipo.shows = (await leerShows(anio, mes)) || [];
@@ -7789,7 +7808,7 @@
     const totalCash = filas.reduce((a, f) => a + f.cash, 0);
     document.getElementById('closersVisual').innerHTML = `<div class="vz-grid">
       <div><p class="vz-titulo">Quién cierra el cash</p><div class="vz-donut">${donutEq(filas.map(f => ({ nombre: f.nombre, valor: f.cash, color: colores[f.nombre], texto: usdEq(f.cash) })), usdEq(totalCash), 'cerrado')}
-        <div class="vz-leyenda">${filas.map(f => `<div><i style="background:${colores[f.nombre]}"></i>${escapeHtml(f.nombre)}<b>${usdEq(f.cash)} · ${totalCash > 0 ? Math.round(f.cash / totalCash * 100) : 0}%</b></div>`).join('')}</div><p class="chart-status" style="margin:8px 0 0;">Cash total del mes: <b>${usdEq(equipo.ventas.reduce((a, x) => a + (x.cash || 0), 0))}</b>. Sin closer asignado: <b>${usdEq(equipo.ventas.filter(x => !String(x.closer || '').trim()).reduce((a, x) => a + (x.cash || 0), 0))}</b> (pendiente de confirmar en la hoja de ventas).</p></div></div>
+        <div class="vz-leyenda">${filas.map(f => `<div><i style="background:${colores[f.nombre]}"></i>${escapeHtml(f.nombre)}<b>${usdEq(f.cash)} · ${totalCash > 0 ? Math.round(f.cash / totalCash * 100) : 0}%</b></div>`).join('')}</div><p class="chart-status" style="margin:8px 0 0;">Cash total del mes: <b>${usdEq(equipo.ventas.reduce((a, x) => a + (x.cash || 0), 0))}</b>.${sinPersonaEq('closer').cuotas ? ` Cuotas de ventas anteriores: <b>${usdEq(sinPersonaEq('closer').cuotas)}</b>.` : ''}${sinPersonaEq('closer').resto ? ` Sin closer asignado: <b>${usdEq(sinPersonaEq('closer').resto)}</b>.` : ''}</p></div></div>
       <div><p class="vz-titulo">Sus llamadas, comparadas</p><div class="vz-multi">${[['Agendas', 'agendas'], ['Shows', 'shows'], ['No shows', 'noShows'], ['Cierres', 'cierres']].map(([tit, k]) => minisEq(tit, filas.map(f => ({ nombre: f.nombre, valor: f[k], color: colores[f.nombre] })))).join('')}</div></div></div>`;
     grid.innerHTML = filas.map((f, i) => {
       const color = colores[f.nombre];
@@ -8507,6 +8526,8 @@
       if(funnelPorDiaDatos) renderFunnelChart();
       fijarValorNumero('ghlLlamadas', data.totales.llamadas == null ? '–' : data.totales.llamadas.toLocaleString('es-AR'));
       fijarValorNumero('ghlAgendadas', data.totales.agendadas.toLocaleString('es-AR'));
+      agendasMes = { anio, mes, n: data.totales.agendadas };
+      pintarCostoAgenda();
       fijarValorNumero('ghlShows', data.totales.shows.toLocaleString('es-AR'));
       // Cash collected = ventas de llamadas + ventas del webinar ($997 y upsell). Las tasas de llamadas
       // (cierre, conversión) siguen usando solo los cierres de llamadas.
@@ -9432,10 +9453,10 @@
     const colores = Object.fromEntries(nombres.map((n, i) => [n, colorDeSetter(n, i)]));
     const totalCash = nombres.reduce((a, n) => a + cashDe(n), 0);
     // Arriba: reparto del cash (dona) + una mini gráfica de barras por etapa del embudo.
-    const etapas = [['Llamadas', 'llamadas'], ['Agendadas', 'agendadas'], ['Shows', 'shows'], ['Cierres', 'cierres']];
+    const etapas = [['Llamadas', 'llamadas'], ['Agendadas', 'agendadas'], ['Shows', 'shows'], ['Cierres reportados por setters', 'cierres']];
     document.getElementById('settersVisual').innerHTML = `<div class="vz-grid">
       <div><p class="vz-titulo">Cash por setter (quién agendó la venta)</p><div class="vz-donut">${donutEq(nombres.map(n => ({ nombre: n, valor: cashDe(n), color: colores[n], texto: usdEq(cashDe(n)) })), usdEq(totalCash), 'con setter')}
-        <div class="vz-leyenda">${nombres.map(n => `<div><i style="background:${colores[n]}"></i>${escapeHtml(n)}<b>${usdEq(cashDe(n))} · ${totalCash > 0 ? Math.round(cashDe(n) / totalCash * 100) : 0}%</b></div>`).join('')}</div><p class="chart-status" style="margin:8px 0 0;">Cash total del mes: <b>${usdEq(cashMes)}</b>. Con setter anotado: <b>${usdEq(totalCash)}</b>. Sin setter: <b>${usdEq(cashMes - totalCash)}</b> (compras directas del webinar o sin anotar). El cash de cada closer está en la pestaña Closers.</p></div></div>
+        <div class="vz-leyenda">${nombres.map(n => `<div><i style="background:${colores[n]}"></i>${escapeHtml(n)}<b>${usdEq(cashDe(n))} · ${totalCash > 0 ? Math.round(cashDe(n) / totalCash * 100) : 0}%</b></div>`).join('')}</div><p class="chart-status" style="margin:8px 0 0;">Cash total del mes: <b>${usdEq(cashMes)}</b>. Con setter anotado: <b>${usdEq(totalCash)}</b>.${sinPersonaEq('setter').cuotas ? ` Cuotas de ventas anteriores: <b>${usdEq(sinPersonaEq('setter').cuotas)}</b>.` : ''}${sinPersonaEq('setter').resto ? ` Sin setter: <b>${usdEq(sinPersonaEq('setter').resto)}</b> (compras directas del webinar o sin anotar).` : ''} El cash de cada closer está en la pestaña Closers.</p></div></div>
       <div><p class="vz-titulo">El embudo, comparado</p><div class="vz-multi">${etapas.map(([tit, k]) => minisEq(tit, nombres.map(n => ({ nombre: n, valor: (showsDePersona('agendo', n) || {})[k] ?? (todos.get(n)[k] || 0), color: colores[n] })))).join('')}</div></div></div>`;
     grid.innerHTML = nombres.map((nombre, i) => {
       const sh = showsDePersona('agendo', nombre);
