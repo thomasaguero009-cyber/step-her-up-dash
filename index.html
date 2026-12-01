@@ -2541,8 +2541,10 @@
             <button type="button" class="ghost-link-btn" id="sectionSwitcherBtnRanking">Secciones ▾</button>
             <div class="month-list" id="sectionSwitcherListRanking"></div>
           </div>
-          <div class="active-month-pill">
+          <div class="active-month-pill" id="rankingMonthPill">
             Mes activo · <b id="rankingMonthLabel">Septiembre 2026</b>
+            <button type="button" id="rankingMonthBtn">Cambiar mes ▾</button>
+            <div class="month-list" id="rankingMonthList"></div>
           </div>
         </div>
       </header>
@@ -6332,6 +6334,39 @@
     if(!activeMonthPill.contains(e.target)) dashMonthList.classList.remove('open');
   });
 
+  // ===== Cambiar mes en el Ranking — mismo control y mismo mes activo que en el Dashboard. =====
+  const rankingMonthPill = document.getElementById('rankingMonthPill');
+  const rankingMonthList = document.getElementById('rankingMonthList');
+  function renderRankingMonthList(){
+    rankingMonthList.innerHTML = generarUltimosMeses(6).map(mes =>
+      `<div class="mi${mes === mesElegido ? ' active' : ''}" data-mes="${mes}">${mes}</div>`
+    ).join('');
+    rankingMonthList.querySelectorAll('.mi').forEach(mi => {
+      mi.addEventListener('click', (e) => {
+        e.stopPropagation();
+        rankingMonthList.classList.remove('open');
+        if(mi.dataset.mes === mesElegido) return;
+        mesElegido = mi.dataset.mes;
+        document.getElementById('rankingMonthLabel').textContent = mesElegido;
+        // Mientras llega el mes nuevo no se deja a la vista el anterior.
+        porCloserActual = new Map(); porSetterVentasActual = new Map();
+        document.getElementById('rankingRows').innerHTML = '';
+        document.getElementById('rankingFoot').textContent = 'Cargando ' + mesElegido + '…';
+        document.getElementById('gaugeValMes').textContent = '–';
+        cargarYPintarRanking();
+      });
+    });
+  }
+  document.getElementById('rankingMonthBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    cerrarSwitchersSecciones();
+    renderRankingMonthList();
+    rankingMonthList.classList.toggle('open');
+  });
+  document.addEventListener('click', (e) => {
+    if(!rankingMonthPill.contains(e.target)) rankingMonthList.classList.remove('open');
+  });
+
   // ===== Métricas: cada setter/closer carga sus números del día en
   // este formulario. A diferencia de los contadores de Herramientas,
   // esto SÍ se guarda como fila nueva en la pestaña Tracker del Sheet
@@ -9416,26 +9451,32 @@
         : ' — cargá cobros en la pestaña "Ventas" del Google Sheet');
   }
 
+  let rankingPedido = 0;
   async function cargarYPintarRanking(){
+    const pedido = ++rankingPedido;
     const { anio, mes } = mesElegidoAYyyyMm();
     const hoy = new Date();
 
     // El dinero del ranking sale de la pestaña "Ventas" del Tracker (cada cobro, con su closer y su setter): la misma fuente de las tarjetas y de la meta del mes, para que todo cuadre.
     const ventasMes = await leerVentasMes(anio, mes);
     const ventasHoy = (hoy.getFullYear() === anio && hoy.getMonth() === mes) ? ventasMes : await leerVentasMes(hoy.getFullYear(), hoy.getMonth());
+    const respaldo = await cashRankingDelMes(anio, mes);
+    if(pedido !== rankingPedido) return; // se eligió otro mes mientras llegaba este
     let totalMes = 0, totalDia = 0;
     huboDatosCloserActual = false; huboDatosSetterActual = false;
     porCloserActual = new Map(); porSetterVentasActual = new Map();
     (ventasMes || []).forEach(v => {
       huboDatosCloserActual = true; huboDatosSetterActual = true;
       totalMes += v.cash || 0;
+      // Los cobros de cuotas ("Tipo de pago" = Cuota) suman al cash del mes y del día, pero no son venta de nadie: no entran en las tablas.
+      if(/cuota/i.test(v.pago || '')) return;
       const c = v.closer || 'Sin closer asignado';
       porCloserActual.set(c, (porCloserActual.get(c) || 0) + (v.cash || 0));
       // Las ventas sin setter (ej. las de Gianie por DM) no entran al ranking de setters; el cash del mes y del día las sigue contando.
       if(v.setter) porSetterVentasActual.set(v.setter, (porSetterVentasActual.get(v.setter) || 0) + (v.cash || 0));
     });
     (ventasHoy || []).forEach(v => { const f = parseFechaSheet(v.fecha); if(f && mismoDia(f, hoy)) totalDia += v.cash || 0; });
-    { const respaldo = await cashRankingDelMes(anio, mes); if(respaldo && respaldo > totalMes) totalMes = respaldo; }   // el mayor entre "Ventas" y lo que cargaron los closers
+    if(respaldo && respaldo > totalMes) totalMes = respaldo;   // el mayor entre "Ventas" y lo que cargaron los closers
 
     document.getElementById('gaugeMaxMes').textContent = META_CASH_MES.toLocaleString('es-AR');
     document.getElementById('gaugeMaxDia').textContent = META_CASH_DIA.toLocaleString('es-AR');
