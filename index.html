@@ -2116,7 +2116,7 @@
             </div>
           </div>
           <div class="fact-bars" id="factBars"></div>
-          <div class="chart-status" id="statusFact">Conectando con GHL…</div>
+          <div class="chart-status" id="statusFact">Leyendo la pestaña Ventas…</div>
         </div>
       </div>
 
@@ -3481,6 +3481,28 @@
   // ===== Una sola fuente de cash: la pestaña "Ventas" del Tracker (cada cobro, con cuotas). Los shows y cierres de las closers salen de la pestaña "Shows".
   // La pestaña "Ranking" del Sheet ya no se usa en los bloques por día y por semana. =====
   const ventasMesCache = {};
+  // Cierres = cobros de la pestaña Ventas que NO son "Cuota" (una cuota es un pago de una venta anterior). La fecha es la del cobro, no la del día en que se movió la tarjeta en GHL.
+  const ventasNuevasDia = new Map(); // 'AAAA-MM-DD' -> ventas nuevas de ese día (de los meses ya leídos)
+  const esCobroCuota = (v) => /cuota/i.test((v && v.pago) || '');
+  async function resumenVentasMes(anio, mes0){
+    const m = anio + '-' + String(mes0 + 1).padStart(2, '0');
+    let c = ventasMesCache[m];
+    if(!c || Date.now() - c.t >= 60000){
+      try {
+        const data = JSON.parse(await fetchTextConTimeout(LECCIONES_WRITE_URL + '?action=ventasDesglose&mes=' + m, 20000));
+        if(data.status !== 'ok' || !data.hoja) return null;
+        c = ventasMesCache[m] = { t: Date.now(), d: data.ventas || [] };
+      } catch(e){ return null; }
+    }
+    const nuevas = c.d.filter(v => !esCobroCuota(v));
+    [...ventasNuevasDia.keys()].filter(k => k.startsWith(m + '-')).forEach(k => ventasNuevasDia.delete(k));
+    nuevas.forEach(v => {
+      const f = parseFechaSheet(v.fecha); if(!f) return;
+      const k = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+      ventasNuevasDia.set(k, (ventasNuevasDia.get(k) || 0) + 1);
+    });
+    return { cobros: c.d.length, nuevas: nuevas.length, nuevasCash: nuevas.reduce((a, v) => a + (v.cash || 0), 0) };
+  }
   async function leerVentasMes(anio, mes0){
     const m = anio + '-' + String(mes0 + 1).padStart(2, '0'), c = ventasMesCache[m];
     if(c && Date.now() - c.t < 60000) return c.d;
@@ -4100,21 +4122,19 @@
       const r = await fetch(WORKER_URL + '/leads-summary?start=' + inicioMesPR(pa, pm) + '&end=' + inicioMesPR(pa, pm + 1));
       const d = await r.json(); if(d && d.ok) tot = d.totales;
     } catch(e){}
-    const [sh, cash] = await Promise.all([leerShows(pa, pm), cashRealDelMes(pa, pm)]);
+    const [sh, cash, rv] = await Promise.all([leerShows(pa, pm), cashRealDelMes(pa, pm), resumenVentasMes(pa, pm)]);
     if(pedido !== prevMesPedido || !tot) return;
     const shows = Math.max(tot.shows || 0, sh ? sh.length : 0);
-    const cierres = Math.max(tot.cierres || 0, sh ? sh.filter(x => x.resultado === 'Cierre').length : 0);
-    const cierresTot = cierres + (tot.cierresWebinar || 0);
     const cashPrev = cash == null ? (tot.ventas || 0) + (tot.ventasWebinar || 0) : cash;
     // Mismas fuentes que las tarjetas de este mes: llamadas y agendadas de Métricas (Tracker) si ese mes tiene filas,
-    // y cierres = llamadas + webinar. Antes el mes pasado salía de GHL y sin el webinar, y el "llevas X%" no cuadraba.
+    // Cierres y AOV: ventas nuevas de la pestaña Ventas, igual que las tarjetas de este mes.
     let llamPrev = 0, agPrev = tot.agendadas || 0; // llamadas: solo las del Tracker, nunca las de GHL
     try {
       const filasPrev = (await obtenerFilasTracker()).filter(f => f.fecha.getFullYear() === pa && f.fecha.getMonth() === pm);
       if(filasPrev.length){ llamPrev = filasPrev.reduce((s, f) => s + f.llamadas, 0); agPrev = filasPrev.reduce((s, f) => s + f.agendadas, 0); }
     } catch(e){}
     if(pedido !== prevMesPedido) return;
-    const previos = { ghlLlamadas: llamPrev, ghlAgendadas: agPrev, ghlShows: shows, ghlCierres: cierresTot, ghlVentas: cashPrev, ghlAov: cierresTot > 0 ? cashPrev / cierresTot : 0 };
+    const previos = { ghlLlamadas: llamPrev, ghlAgendadas: agPrev, ghlShows: shows, ghlCierres: rv ? rv.nuevas : 0, ghlVentas: cashPrev, ghlAov: rv && rv.nuevas > 0 ? rv.nuevasCash / rv.nuevas : 0 };
     const hoy = new Date(), esActual = anio === hoy.getFullYear() && mes === hoy.getMonth();
     const num = t => { const v = parseFloat(String(t || '').replace(/[^0-9,\-]/g, '').replace(/\./g, '').replace(',', '.')); return isNaN(v) ? null : v; };
     Object.keys(previos).forEach(id => {
@@ -7504,63 +7524,48 @@
     try { renderAdsV2(d); renderOrganicoV2(d); } catch(e){ console.warn('Ads/Orgánico v2', e); }
     try { renderMetricasAnuncio(); } catch(e){ console.warn('Métricas por anuncio', e); }
   }
-  // "Métricas por anuncio": bloque de la pestaña Ads del Tracker (columnas AA a AX, filas 1 a 10): fila 1 título, fila 2 encabezados,
-  // una fila por anuncio, la fila TOTAL y una nota de fuente. Se muestra con los anuncios en columnas y las métricas en filas.
-  const MA_COL0 = 26; // columna AA
-  const maNorm = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const maNum = (v) => { let t = String(v == null ? '' : v).replace(/[^0-9,.\-]/g, ''); if(!t) return null; if(t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); const n = parseFloat(t); return isFinite(n) ? n : null; };
-  // tipo: $ dinero, % tasa (0,02 = 2%), n cantidad, f decimal; mejor: 'min' (más bajo es mejor) o 'max'.
-  const MA_METRICAS = [
-    ['Inversión y alcance', [['gasto', '$'], ['alcance', 'n'], ['impresiones', 'n'], ['frecuencia', 'f']]],
-    ['Clics y visitas', [['clics en el enlace', 'n', 'max'], ['ctr enlace', '%', 'max'], ['cpc enlace', '$', 'min'], ['visitas a la pagina', 'n', 'max'], ['costo por visita', '$', 'min'], ['visitas / clics', '%', 'max']]],
-    ['Leads y agendas', [['leads meta', 'n', 'max'], ['cpl meta', '$', 'min'], ['leads ghl', 'n', 'max'], ['agendas ghl', 'n', 'max'], ['costo por agenda', '$', 'min'], ['cierres ghl', 'n', 'max']]],
-    ['Video', [['thruplays 15 s', 'n', 'max'], ['thruplay / impresiones', '%', 'max'], ['video hasta 25 %', 'n'], ['video hasta 50 %', 'n'], ['video hasta 75 %', 'n'], ['video hasta 95 %', 'n'], ['retencion 25 a 95 %', '%', 'max']]],
-  ];
+  // "Métricas por anuncio" del mes elegido: suma los días cargados en la pestaña Ads del Tracker, un anuncio por columna.
+  // (Antes mostraba un informe fijo del 12 al 19-nov que estaba en las columnas AA a AX.)
   function renderMetricasAnuncio(){
     const cont = document.getElementById('adsMetricasAnuncio');
     if(!cont) return;
-    const filas = filasAdsCrudas || [];
-    const bloque = filas.slice(0, 14).map(r => (r || []).slice(MA_COL0));
-    const iEnc = bloque.findIndex(r => maNorm(r[0]) === 'anuncio');
-    if(iEnc < 0){ cont.innerHTML = ''; return; }
-    const enc = bloque[iEnc].map(maNorm);
-    const titulo = (bloque[0] && bloque[0][0]) || 'Métricas por anuncio';
-    let nota = '';
-    const datos = [];
-    for(let i = iEnc + 1; i < bloque.length; i++){
-      const r = bloque[i], nombre = String(r[0] || '').trim();
-      if(!nombre) continue;
-      if(/^fuente/i.test(nombre)){ nota = nombre; continue; }
-      datos.push({ nombre, total: /^total/i.test(nombre), r });
-    }
-    if(!datos.length){ cont.innerHTML = ''; return; }
-    const anuncios = datos.filter(x => !x.total), total = datos.find(x => x.total);
-    const cols = total ? [...anuncios, total] : anuncios;
-    const fmt = (v, tipo) => {
-      const n = maNum(v);
-      if(n == null) return '–';
-      if(tipo === '$') return '$' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      if(tipo === '%') return (n * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%';
-      if(tipo === 'f') return n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      return Math.round(n).toLocaleString('es-AR');
-    };
-    const cab = '<th>Métrica</th>' + cols.map(x => '<th>' + escapeHtml(x.nombre.replace(/\s*\(.*\)\s*$/, '')) + (x.total ? '' : botonVerAnuncio(idMetaPorNombre(x.nombre.replace(/\s*\(.*\)\s*$/, '')))) + (/\(.*\)/.test(x.nombre) ? '<br><small style="text-transform:none;letter-spacing:0;">' + escapeHtml((x.nombre.match(/\((.*)\)/) || [])[1] || '') + '</small>' : '') + '</th>').join('');
-    let cuerpo = '';
-    MA_METRICAS.forEach(([grupo, mets]) => {
-      const filasGrupo = mets.map(([clave, tipo, mejor]) => {
-        const j = enc.indexOf(clave);
-        if(j < 0) return '';
-        const valores = cols.map(x => maNum(x.r[j]));
-        // El mejor entre los anuncios (no cuenta el TOTAL) se marca en verde.
-        const cand = anuncios.map((x, k) => ({ k, v: valores[k] })).filter(o => o.v != null && (mejor !== 'min' || o.v > 0));
-        const mejorV = mejor && cand.length > 1 ? (mejor === 'min' ? Math.min(...cand.map(o => o.v)) : Math.max(...cand.map(o => o.v))) : null;
-        const celdas = cols.map((x, k) => { const esMejor = mejorV != null && !x.total && valores[k] === mejorV; return '<td class="' + (valores[k] == null ? 'ma-vacio' : esMejor ? 'ma-mejor' : '') + (x.total ? ' ma-total' : '') + '">' + fmt(x.r[j], tipo) + '</td>'; }).join('');
-        return '<tr><td>' + escapeHtml(String((bloque[iEnc] || [])[j] || clave)) + '</td>' + celdas + '</tr>';
-      }).join('');
-      if(filasGrupo) cuerpo += '<tr class="ma-grupo"><td colspan="' + (cols.length + 1) + '">' + grupo + '</td></tr>' + filasGrupo;
+    const { anio, mes } = mesElegidoAYyyyMm();
+    const filas = (filasAdsCache || []).filter(f => f.fecha.getFullYear() === anio && f.fecha.getMonth() === mes && f.anuncio && !/^sin detalle$/i.test(f.anuncio));
+    const titulo = '<div class="section-label" style="margin-top:36px;">Métricas por anuncio · ' + escapeHtml(mesElegido) + '</div>';
+    if(!filas.length){ cont.innerHTML = titulo + '<div class="chart-status">No hay detalle por anuncio cargado en la pestaña Ads para este mes.</div>'; return; }
+    const por = new Map();
+    let hasta = null;
+    filas.forEach(f => {
+      const k = f.campana + '|' + f.anuncio;
+      const o = por.get(k) || { nombre: f.anuncio, campana: f.campana, gasto: 0, impresiones: 0, clics: 0, leads: 0 };
+      o.gasto += f.gasto || 0; o.impresiones += f.impresiones || 0; o.clics += f.clics || 0; o.leads += f.leadsMeta || 0;
+      por.set(k, o);
+      if(!hasta || f.fecha > hasta) hasta = f.fecha;
     });
-    cont.innerHTML = '<div class="section-label" style="margin-top:36px;">' + escapeHtml(titulo) + '</div><div class="ma-wrap"><table class="ma-tabla"><thead><tr>' + cab + '</tr></thead><tbody>' + cuerpo + '</tbody></table></div>'
-      + (nota ? '<div class="chart-status" style="margin-top:10px;">' + escapeHtml(nota) + '</div>' : '')
+    const anuncios = [...por.values()].sort((a, b) => b.gasto - a.gasto);
+    const total = anuncios.reduce((t, o) => ({ nombre: 'TOTAL', total: true, gasto: t.gasto + o.gasto, impresiones: t.impresiones + o.impresiones, clics: t.clics + o.clics, leads: t.leads + o.leads }), { gasto: 0, impresiones: 0, clics: 0, leads: 0 });
+    const cols = [...anuncios, total];
+    const dec = (v) => v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmt = (v, tipo) => v == null ? '–' : tipo === '$' ? '$' + dec(v) : tipo === '%' ? (v * 100).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + '%' : Math.round(v).toLocaleString('es-AR');
+    const div = (a, b) => b > 0 ? a / b : null;
+    const grupos = [
+      ['Inversión y alcance', [['Gasto', '$', o => o.gasto], ['Impresiones', 'n', o => o.impresiones], ['CPM', '$', o => o.impresiones > 0 ? o.gasto / o.impresiones * 1000 : null, 'min']]],
+      ['Clics', [['Clics en el enlace', 'n', o => o.clics, 'max'], ['CTR enlace', '%', o => div(o.clics, o.impresiones), 'max'], ['CPC enlace', '$', o => div(o.gasto, o.clics), 'min']]],
+      ['Leads', [['Leads Meta', 'n', o => o.leads, 'max'], ['CPL Meta', '$', o => div(o.gasto, o.leads), 'min']]],
+    ];
+    const cab = '<th>Métrica</th>' + cols.map(x => '<th>' + escapeHtml(x.nombre) + (x.total ? '' : botonVerAnuncio(idMetaPorNombre(x.nombre)) + '<br><small style="text-transform:none;opacity:.65;">' + escapeHtml(x.campana) + '</small>') + '</th>').join('');
+    let cuerpo = '';
+    grupos.forEach(([grupo, mets]) => {
+      cuerpo += '<tr class="ma-grupo"><td colspan="' + (cols.length + 1) + '">' + grupo + '</td></tr>';
+      mets.forEach(([nombre, tipo, valor, mejor]) => {
+        // El mejor entre los anuncios (no cuenta el TOTAL) se marca en verde.
+        const cand = anuncios.map(valor).filter(v => v != null && (mejor !== 'min' || v > 0));
+        const mejorV = mejor && cand.length > 1 ? (mejor === 'min' ? Math.min(...cand) : Math.max(...cand)) : null;
+        cuerpo += '<tr><td>' + nombre + '</td>' + cols.map(x => { const v = valor(x); return '<td class="' + (v == null ? 'ma-vacio' : mejorV != null && !x.total && v === mejorV ? 'ma-mejor' : '') + (x.total ? ' ma-total' : '') + '">' + fmt(v, tipo) + '</td>'; }).join('') + '</tr>';
+      });
+    });
+    cont.innerHTML = titulo + '<div class="ma-wrap"><table class="ma-tabla"><thead><tr>' + cab + '</tr></thead><tbody>' + cuerpo + '</tbody></table></div>'
+      + '<div class="chart-status" style="margin-top:10px;">Fuente: pestaña Ads del Tracker, suma de los días cargados en el mes (el último: ' + hasta.getDate() + '/' + (hasta.getMonth() + 1) + ').</div>'
       + '<div class="chart-status" style="margin-top:6px;">En verde, el mejor anuncio de cada fila (costo más bajo o tasa más alta).</div>';
   }
 
@@ -8457,7 +8462,7 @@
     // El cash real (pestaña Ventas del Tracker) se pide desde ya, en paralelo, y se muestra directo: así el número no pasa por el de GHL antes de llegar al final.
     const cashRealP = cashRealDelMes(anio, mes);
     // Los Shows y el Tracker también se piden desde ya, en paralelo con GHL (antes esperaban a que GHL respondiera para empezar).
-    const showsP = leerShows(anio, mes), filasP = obtenerFilasTracker().catch(() => null);
+    const showsP = leerShows(anio, mes), filasP = obtenerFilasTracker().catch(() => null), ventasP = resumenVentasMes(anio, mes);
     try {
       const res = await fetch(`${WORKER_URL}/leads-summary?start=${start}&end=${end}`, { signal: ctrl.signal });
       const data = await res.json();
@@ -8494,18 +8499,17 @@
       fijarValorNumero('ghlLlamadas', data.totales.llamadas == null ? '–' : data.totales.llamadas.toLocaleString('es-AR'));
       fijarValorNumero('ghlAgendadas', data.totales.agendadas.toLocaleString('es-AR'));
       fijarValorNumero('ghlShows', data.totales.shows.toLocaleString('es-AR'));
-      fijarValorNumero('ghlCierres', ((data.totales.cierres || 0) + (data.totales.cierresWebinar || 0)).toLocaleString('es-AR'));
       // Cash collected = ventas de llamadas + ventas del webinar ($997 y upsell). Las tasas de llamadas
       // (cierre, conversión) siguen usando solo los cierres de llamadas.
       const cashTotal = (data.totales.ventas || 0) + (data.totales.ventasWebinar || 0);
-      const cierresTotal = (data.totales.cierres || 0) + (data.totales.cierresWebinar || 0);
-      const cashReal = await cashRealP;
+      const [cashReal, rv] = await Promise.all([cashRealP, ventasP]);
       if(pedido !== ghlPedidoActual) return;
       const cashMostrar = cashReal != null ? cashReal : cashTotal; // si el Tracker no responde, queda el de GHL
       fijarValorNumero('ghlVentas', '$' + Math.round(cashMostrar).toLocaleString('es-AR'));
       avisoCashFaltante(anio, mes);
-      // AOV = cash collected ÷ cierres (llamadas + webinar).
-      fijarValorNumero('ghlAov', cierresTotal > 0 ? '$' + Math.round(cashMostrar / cierresTotal).toLocaleString('es-AR') : '–');
+      // Cierres y AOV salen de la pestaña Ventas: cierres = ventas nuevas; AOV = cash de las ventas nuevas ÷ ventas nuevas (sin cuotas).
+      fijarValorNumero('ghlCierres', rv ? rv.nuevas.toLocaleString('es-AR') : '–');
+      fijarValorNumero('ghlAov', rv && rv.nuevas > 0 ? '$' + Math.round(rv.nuevasCash / rv.nuevas).toLocaleString('es-AR') : '–');
       // El cash collected real sale de la pestaña "Ventas" del Tracker (cada cobro, cuotas y ventas pasadas incluidas):
       // las oportunidades de GHL guardan el monto de la venta, no lo que entró. Si el Tracker no responde, queda el de GHL.
       cargarDesglose(!silencioso);
@@ -8608,7 +8612,6 @@
     const statusEl = document.getElementById('statusFunnel');
     if(!silencioso){
       statusEl.textContent = 'Conectando con GHL…';
-      document.getElementById('statusFact').textContent = 'Conectando con GHL…';
       funnelPorDiaDatos = null;
       renderFacturacion();
     }
@@ -8629,7 +8632,6 @@
 
       const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
       statusEl.textContent = '';
-      document.getElementById('statusFact').textContent = '';
     } catch(e){
       if(pedido !== funnelPedidoActual) return;
       const motivo = e.name === 'AbortError' ? 'tardó demasiado, probá de nuevo' : e.message;
@@ -8637,7 +8639,6 @@
         ? 'No se pudo actualizar desde GHL (' + motivo + ') — se muestra lo último cargado'
         : 'No se pudo conectar con GHL: ' + motivo;
       statusEl.textContent = msg;
-      document.getElementById('statusFact').textContent = msg;
     } finally {
       clearTimeout(t);
     }
@@ -8680,6 +8681,11 @@
       });
       for(let d = 0; d < dias; d++){ out.shows[d] = Math.max(out.shows[d], sh[d]); out.cierres[d] = Math.max(out.cierres[d], ci[d]); }
     }
+    // Cierres sin filtro: ventas nuevas de la pestaña Ventas, por la fecha del cobro. Con un pipeline elegido queda lo de GHL (Ventas no trae el pipeline).
+    if(filtro === 'Todas'){
+      const { anio, mes } = mesElegidoAYyyyMm();
+      for(let d = 0; d < dias; d++) out.cierres[d] = ventasNuevasDia.get(`${anio}-${String(mes + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`) || 0;
+    }
     // Leads = contactos nuevos (Worker: /leads-por-dia), no oportunidades —
     // no tiene pipeline de GHL asociado, así que siempre muestra el total
     // sin filtrar por el chip de pipeline de arriba (es el ingreso real al
@@ -8704,46 +8710,42 @@
     const out = [];
     for(let i = MESES_FACTURACION - 1; i >= 0; i--){
       const f = new Date(anio, mes - i, 1);
-      out.push({ anio: f.getFullYear(), mes: f.getMonth(), ventas: 0, cierres: 0, webGhl: 0 });
+      const k = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0'), v = ventasFactMes[k];
+      // Todo sale de la pestaña "Ventas" del Tracker: cash cobrado (con cuotas) y cierres (ventas nuevas). null = no se pudo leer.
+      out.push({ anio: f.getFullYear(), mes: f.getMonth(), clave: k, listo: !!v, ventas: v ? v.cash : null, cierres: v ? v.cierres : null });
     }
-    if(!funnelPorDiaDatos) return out;
-    for(const [fecha, fila] of Object.entries(funnelPorDiaDatos.dias)){
-      const a = parseInt(fecha.slice(0, 4), 10), m = parseInt(fecha.slice(5, 7), 10) - 1;
-      const celda = out.find(x => x.anio === a && x.mes === m);
-      if(!celda) continue;
-      celda.ventas += fila.ventas || 0;
-      celda.webGhl += fila.ventasWebinar || 0;
-      celda.cierres += (fila.cierres || 0) + (fila.cierresWebinar || 0);
-    }
-    // Ventas del webinar: lo que diga el ajuste manual del mes (lo cobrado de verdad) o, si no hay, lo de GHL.
-    const aj = funnelPorDiaDatos.ajustesWebinar || {};
-    out.forEach(c => { const k = c.anio + '-' + String(c.mes + 1).padStart(2, '0'); c.ventas += (k in aj) ? aj[k] : c.webGhl; });
-    // Si el mes ya está cargado en la pestaña "Ventas" del Tracker (cobros reales, con cuotas), manda esa cifra.
-    out.forEach(c => { const real = cashTrackerMes[c.anio + '-' + String(c.mes + 1).padStart(2, '0')]; if(real > 0) c.ventas = real; });
     return out;
   }
-  const cashTrackerMes = {}; // 'AAAA-MM' -> cash cobrado según la pestaña Ventas (null si no se pudo leer)
-  const cashTrackerPedido = new Set();
+  const ventasFactMes = {}; // 'AAAA-MM' -> { cash, cierres, t }
+  const ventasFactPidiendo = new Set();
   async function cargarCashTrackerMeses(meses){
-    const faltan = meses.filter(m => !cashTrackerPedido.has(m.anio + '-' + m.mes));
+    const faltan = meses.filter(m => !ventasFactPidiendo.has(m.clave) && (!ventasFactMes[m.clave] || Date.now() - ventasFactMes[m.clave].t > 5 * 60000));
     if(!faltan.length) return;
-    faltan.forEach(m => cashTrackerPedido.add(m.anio + '-' + m.mes));
-    await Promise.all(faltan.map(async m => { cashTrackerMes[m.anio + '-' + String(m.mes + 1).padStart(2, '0')] = await cashRealDelMes(m.anio, m.mes); }));
-    renderFacturacion();
+    faltan.forEach(m => ventasFactPidiendo.add(m.clave));
+    await Promise.all(faltan.map(async m => {
+      try {
+        const [cash, rv] = await Promise.all([cashRealDelMes(m.anio, m.mes), resumenVentasMes(m.anio, m.mes)]);
+        ventasFactMes[m.clave] = { cash, cierres: rv ? rv.nuevas : null, t: Date.now() };
+      } finally { ventasFactPidiendo.delete(m.clave); }
+    }));
+    renderFunnelChart(); // repinta facturación y los cierres por día
   }
   function renderFacturacion(){
     const cont = document.getElementById('factBars');
     if(!cont) return;
     const dinero = n => '$' + Math.round(n).toLocaleString('es-AR');
     const cuenta = n => n >= 10000 ? '$' + (n / 1000).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + 'k' : dinero(n);
-    if(!funnelPorDiaDatos){
+    const meses = facturacionPorMes();
+    cargarCashTrackerMeses(meses);
+    const estado = document.getElementById('statusFact');
+    if(meses.some(m => !m.listo)){
       cont.innerHTML = '';
       ['factMes', 'factVs', 'factCierres', 'factPromedio'].forEach(mostrarCargandoNumero);
       document.getElementById('factProy').textContent = '';
+      estado.textContent = 'Leyendo la pestaña Ventas…';
       return;
     }
-    const meses = facturacionPorMes();
-    cargarCashTrackerMeses(meses);
+    estado.textContent = meses.some(m => m.ventas == null || m.cierres == null) ? 'No se pudo leer algún mes de la pestaña Ventas: aparece con un guion.' : '';
     const actual = meses[meses.length - 1];
     const previo = meses[meses.length - 2];
     const hoy = new Date();
@@ -8752,35 +8754,36 @@
     const proy = enCurso && actual.ventas > 0 ? actual.ventas / hoy.getDate() * diasMes : 0;
 
     document.getElementById('factMesLabel').textContent = 'Facturado en ' + MESES_ES[actual.mes].toLowerCase();
-    fijarValorNumero('factMes', dinero(actual.ventas));
+    fijarValorNumero('factMes', actual.ventas == null ? '–' : dinero(actual.ventas));
     document.getElementById('factProy').textContent = proy > 0 ? 'A este ritmo cierra el mes en ' + dinero(proy) : '';
     const vs = document.getElementById('factVs');
-    if(previo.ventas > 0){
+    if(previo.ventas > 0 && actual.ventas != null){
       const dif = (actual.ventas - previo.ventas) / previo.ventas * 100;
       vs.innerHTML = `<span class="${dif >= 0 ? 'fact-sube' : 'fact-baja'}">${dif >= 0 ? '▲' : '▼'} ${Math.abs(dif).toFixed(0)}%</span>`;
     } else {
       vs.textContent = '–';
     }
-    fijarValorNumero('factCierres', actual.cierres.toLocaleString('es-AR'));
+    fijarValorNumero('factCierres', actual.cierres == null ? '–' : actual.cierres.toLocaleString('es-AR'));
     const conVentas = meses.filter(m => m.ventas > 0);
     fijarValorNumero('factPromedio', conVentas.length ? dinero(conVentas.reduce((a, m) => a + m.ventas, 0) / conVentas.length) : '–');
 
-    const max = Math.max(1, ...meses.map(m => m.ventas), proy);
+    const max = Math.max(1, ...meses.map(m => m.ventas || 0), proy);
     cont.style.setProperty('--n', meses.length);
     cont.innerHTML = meses.map((m, i) => {
       const esActual = i === meses.length - 1;
-      const alto = m.ventas / max * 100;
+      const alto = (m.ventas || 0) / max * 100;
       const altoProy = esActual && proy > m.ventas ? (proy - m.ventas) / max * 100 : 0;
       const nombre = MESES_ES[m.mes].slice(0, 3);
-      const tip = `${MESES_ES[m.mes]} ${m.anio}: ${dinero(m.ventas)} · ${m.cierres} cierre${m.cierres === 1 ? '' : 's'}` + (altoProy ? ` · proyección ${dinero(proy)}` : '');
+      const nc = m.cierres == null ? '–' : m.cierres + ' cierre' + (m.cierres === 1 ? '' : 's');
+      const tip = `${MESES_ES[m.mes]} ${m.anio}: ${m.ventas == null ? 'sin dato' : dinero(m.ventas)} · ${nc}` + (altoProy ? ` · proyección ${dinero(proy)}` : '');
       return `
         <div class="fact-col${esActual ? ' activo' : ''}" title="${escapeHtml(tip)}">
-          <div class="fact-val">${m.ventas > 0 ? cuenta(m.ventas) : '$0'}</div>
+          <div class="fact-val">${m.ventas == null ? '–' : m.ventas > 0 ? cuenta(m.ventas) : '$0'}</div>
           <div class="fact-barra-zona">
             <div class="fact-barra" style="height:${alto}%">${altoProy ? `<div class="fact-proy" style="height:${altoProy / Math.max(alto, 0.5) * 100}%"></div>` : ''}</div>
           </div>
           <div class="fact-mes">${nombre}</div>
-          <div class="fact-sub">${m.cierres} cierre${m.cierres === 1 ? '' : 's'}</div>
+          <div class="fact-sub">${nc}</div>
         </div>`;
     }).join('');
   }
@@ -8982,7 +8985,7 @@
     const mapa = new Map();
     const vacio = () => ({ leads: 0, llamadas: 0, agendadas: 0, shows: 0, cierres: 0 });
     if(funnelPorDiaDatos){
-      for(const [f, fila] of Object.entries(funnelPorDiaDatos.dias)){ const o = vacio(); o.agendadas = fila.agendadas || 0; o.shows = fila.shows || 0; o.cierres = fila.cierres || 0; mapa.set(f, o); }
+      for(const [f, fila] of Object.entries(funnelPorDiaDatos.dias)){ const o = vacio(); o.agendadas = fila.agendadas || 0; o.shows = fila.shows || 0; mapa.set(f, o); }
     }
     Object.values(leadsExtra).forEach(ex => { if(ex && ex.dias) for(const [f, v] of Object.entries(ex.dias)){ const o = mapa.get(f) || vacio(); o.leads = v.total || 0; mapa.set(f, o); } });
     const sf = seriesFunnel('Todas'), { anio, mes } = mesElegidoAYyyyMm();
@@ -8990,6 +8993,7 @@
       mapa.set(`${anio}-${String(mes + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`, { leads: sf.leads[d], llamadas: sf.llamadas[d], agendadas: sf.agendadas[d], shows: sf.shows[d], cierres: sf.cierres[d] });
     }
     llamadasTrackerDia.forEach((n, k) => { const o = mapa.get(k) || vacio(); o.llamadas = n; mapa.set(k, o); }); // llamadas: Tracker (Zoom)
+    ventasNuevasDia.forEach((n, k) => { const o = mapa.get(k) || vacio(); o.cierres = n; mapa.set(k, o); }); // cierres: pestaña Ventas
     return mapa;
   }
   async function pedirLeadsMes(y, m){
