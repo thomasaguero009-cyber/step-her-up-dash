@@ -591,8 +591,9 @@
   .vir-fm button:hover{ color:var(--cream); background:rgba(233,196,106,0.1); }
   .vir-fm button.on{ background:#e9c46a; color:#3d0f1f; font-weight:600; }
   .vir-pts{ width:96px; margin:0 auto; font-weight:700; font-size:16px; border-radius:999px; padding:5px 0; }
-  .vir-pts.vir-alta{ background:#b7e1cd; color:#0f3d26; }
-  .vir-pts.vir-baja{ background:#f4cccc; color:#5a1a1a; }
+  .vir-pts.vir-alta{ background:rgba(76,201,130,0.40); border:1.5px solid #4cc982; color:#c5f7dc; }
+  .vir-pts.vir-media{ background:rgba(240,180,41,0.38); border:1.5px solid #f0b429; color:#ffe39a; }
+  .vir-pts.vir-baja{ background:rgba(226,75,74,0.40); border:1.5px solid #e24b4a; color:#ffc9c7; }
   .vir-quitar{ background:transparent; border:0; color:var(--text-dim); font-size:18px; line-height:1; cursor:pointer; padding:4px 8px; border-radius:8px; }
   .vir-quitar:hover{ color:#f0716c; background:rgba(255,255,255,0.06); }
   .vir-barra{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
@@ -4706,7 +4707,8 @@
   // [formato, puntos]
   const VIR_FORMATO_CORTO = { 'Hablando a cámara': 'Cámara' }; // nombre corto en la barra; el valor guardado sigue siendo el completo
   const VIR_FORMATOS = [['Entrevista', 3], ['Hablando a cámara', 1], ['Vlog', 4], ['Selfie', 1], ['Pov', 4]];
-  const VIR_VERDE_DESDE = 6; // más de 6 puntos = verde; 6 o menos = rojo; 0 = sin color
+  // Colores de la puntuación: más de 6 = verde (como la planilla); de 4,5 a 6 = amarillo; 4 o menos = rojo; 0 = sin color.
+  const VIR_VERDE_DESDE = 6, VIR_AMARILLO_DESDE = 4;
   const virFilaVacia = () => ({ idea: '', e: '', f: '', g: '', h: '', i: '', j: '', formato: '' });
   let virFilas = [];
   const virPuntos = (f) => {
@@ -4716,7 +4718,7 @@
     return Math.round(p * 100) / 100;
   };
   const virTexto = (n) => n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
-  const virClase = (n) => n > VIR_VERDE_DESDE ? 'vir-alta' : n > 0 ? 'vir-baja' : '';
+  const virClase = (n) => n > VIR_VERDE_DESDE ? 'vir-alta' : n > VIR_AMARILLO_DESDE ? 'vir-media' : n > 0 ? 'vir-baja' : '';
   function virCargar(){
     try {
       const d = JSON.parse(localStorage.getItem(VIR_CLAVE) || 'null');
