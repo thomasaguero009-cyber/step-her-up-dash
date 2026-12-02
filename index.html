@@ -568,26 +568,32 @@
   /* Calculadora de viralidad (Admin): pantalla completa con una tabla de ideas. */
   #viralOverlay{ padding:0; align-items:stretch; justify-content:stretch; background:#13040a; backdrop-filter:none; }
   .modal-card.vir-card{ max-width:none; width:100%; height:100%; border-radius:0; border:0; box-shadow:none; text-align:left; overflow-y:auto; padding:26px clamp(16px,3vw,48px) 44px; background:#13040a; gap:16px; }
-  .vir-tabla-wrap{ overflow-x:auto; border:1px solid var(--border); border-radius:14px; }
-  .vir-tabla{ width:100%; min-width:1040px; border-collapse:collapse; font-size:13.5px; }
-  .vir-tabla th{ text-align:center; font-weight:600; color:var(--text-dim); font-size:12px; letter-spacing:.03em; padding:12px 8px; border-bottom:1px solid var(--border); background:rgba(255,255,255,0.04); }
-  .vir-tabla th.vir-izq{ text-align:left; padding-left:14px; }
-  .vir-tabla td{ padding:7px 6px; border-bottom:1px solid rgba(255,255,255,0.07); text-align:center; }
-  .vir-tabla tr:last-child td{ border-bottom:0; }
-  .vir-n{ width:34px; color:var(--text-dim); font-size:12px; }
-  .vir-tabla input.modal-input, .vir-tabla select.modal-input{ width:100%; padding:8px 10px; font-size:13.5px; }
-  .vir-tabla td.vir-idea{ min-width:280px; padding-left:10px; }
-  .vir-tabla select.modal-input{ min-width:84px; }
-  .vir-tabla select.vir-formato{ min-width:150px; }
-  .vir-pts{ width:104px; font-weight:700; font-size:16px; border-radius:10px; }
+  .vir-tabla-wrap{ overflow-x:auto; }
+  .vir-tabla{ width:100%; min-width:1040px; border-collapse:separate; border-spacing:0 8px; font-size:13.5px; }
+  .vir-tabla th{ text-align:center; font-weight:500; color:var(--text-dim); font-size:12px; letter-spacing:.04em; padding:4px 6px 2px; }
+  .vir-tabla th.vir-izq{ text-align:left; padding-left:16px; }
+  .vir-tabla td{ padding:10px 6px; text-align:center; background:rgba(255,255,255,0.045); }
+  .vir-tabla td:first-child{ border-radius:14px 0 0 14px; }
+  .vir-tabla td:last-child{ border-radius:0 14px 14px 0; }
+  .vir-n{ width:40px; color:var(--text-dim); font-size:12px; }
+  .vir-tabla td.vir-idea{ min-width:280px; text-align:left; }
+  .vir-idea-in{ width:100%; background:transparent; border:0; border-bottom:1px solid transparent; color:var(--cream); font:inherit; font-size:14.5px; padding:6px 4px; outline:none; }
+  .vir-idea-in::placeholder{ color:rgba(247,236,233,0.35); }
+  .vir-idea-in:focus{ border-bottom-color:var(--blush); }
+  .vir-sn{ display:inline-flex; gap:4px; }
+  .vir-sn button{ border:1px solid var(--border); background:transparent; color:var(--text-dim); font:inherit; font-size:12.5px; padding:5px 12px; border-radius:999px; cursor:pointer; transition:background .15s,color .15s,border-color .15s; }
+  .vir-sn button:hover{ border-color:rgba(255,255,255,0.35); color:var(--cream); }
+  .vir-sn button.on-si{ background:var(--blush); border-color:var(--blush); color:#3a0d1c; font-weight:600; }
+  .vir-sn button.on-no{ background:rgba(255,255,255,0.16); border-color:rgba(255,255,255,0.16); color:var(--cream); font-weight:600; }
+  .vir-formato{ appearance:none; -webkit-appearance:none; background:rgba(0,0,0,0.25) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23f7ece9' stroke-width='1.5' stroke-linecap='round'/></svg>") no-repeat right 12px center; border:1px solid var(--border); border-radius:999px; color:var(--cream); font:inherit; font-size:13px; padding:7px 30px 7px 14px; min-width:160px; cursor:pointer; }
+  .vir-formato.vacio{ color:var(--text-dim); }
+  .vir-pts{ width:96px; margin:0 auto; font-weight:700; font-size:16px; border-radius:999px; padding:5px 0; }
   .vir-pts.vir-alta{ background:#b7e1cd; color:#0f3d26; }
   .vir-pts.vir-baja{ background:#f4cccc; color:#5a1a1a; }
   .vir-quitar{ background:transparent; border:0; color:var(--text-dim); font-size:18px; line-height:1; cursor:pointer; padding:4px 8px; border-radius:8px; }
   .vir-quitar:hover{ color:#f0716c; background:rgba(255,255,255,0.06); }
   .vir-barra{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
   .vir-estado{ font-size:12.5px; color:var(--text-dim); margin-left:auto; }
-  .vir-reglas{ font-size:12.5px; color:var(--text-dim); display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:6px 24px; }
-  .vir-reglas b{ color:var(--cream); font-weight:600; }
   .ret-cabecera{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .ret-layout{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr); gap:28px; align-items:start; }
   .ret-izq{ min-width:0; display:flex; flex-direction:column; gap:14px; }
@@ -1759,7 +1765,6 @@
         <div class="modal-title">Calculadora de viralidad</div>
         <button type="button" class="ghost-link-btn" id="virCerrar">Cerrar</button>
       </div>
-      <p class="modal-sub">Escribí cada idea de video y contestá las preguntas: la puntuación se calcula sola. Verde = más de 6 puntos. Lo que cargás queda guardado en este navegador, en esta computadora.</p>
       <div class="vir-tabla-wrap"><table class="vir-tabla">
         <thead id="virHead"></thead>
         <tbody id="virBody"></tbody>
@@ -1769,7 +1774,6 @@
         <button type="button" class="ghost-link-btn" id="virBorrar">Borrar todas</button>
         <span class="vir-estado" id="virEstado"></span>
       </div>
-      <div class="vir-reglas" id="virReglas"></div>
     </div>
   </div>
 
@@ -4721,20 +4725,19 @@
     try { localStorage.setItem(VIR_CLAVE, JSON.stringify({ filas: virFilas })); virEstado('Guardado en este navegador'); }
     catch(e){ virEstado('No se pudo guardar en este navegador (¿modo privado?)'); }
   }
-  function virOpciones(lista, actual){ return ['<option value=""></option>'].concat(lista.map(o => '<option' + (o === actual ? ' selected' : '') + '>' + escapeHtml(o) + '</option>')).join(''); }
+  function virOpciones(lista, actual){ return ['<option value="">Formato</option>'].concat(lista.map(o => '<option' + (o === actual ? ' selected' : '') + '>' + escapeHtml(o) + '</option>')).join(''); }
+  function virSiNo(k, v){ return '<div class="vir-sn" data-sn="' + k + '"><button type="button" data-v="Sí"' + (v === 'Sí' ? ' class="on-si"' : '') + '>Sí</button><button type="button" data-v="No"' + (v === 'No' ? ' class="on-no"' : '') + '>No</button></div>'; }
   function virPintar(){
-    document.getElementById('virHead').innerHTML = '<tr><th>#</th><th class="vir-izq">Idea del vídeo</th>' + VIR_PREGUNTAS.map(q => '<th>' + escapeHtml(q[1]) + '</th>').join('') + '<th>Formato</th><th>Puntuación</th><th></th></tr>';
+    document.getElementById('virHead').innerHTML = '<tr><th></th><th class="vir-izq">Idea del vídeo</th>' + VIR_PREGUNTAS.map(q => '<th>' + escapeHtml(q[1]) + '</th>').join('') + '<th>Formato</th><th>Puntuación</th><th></th></tr>';
     document.getElementById('virBody').innerHTML = virFilas.map((f, i) => {
       const p = virPuntos(f);
       return '<tr data-i="' + i + '"><td class="vir-n">' + (i + 1) + '</td>'
-        + '<td class="vir-idea"><input type="text" class="modal-input" data-k="idea" value="' + escapeHtml(f.idea) + '" placeholder="Escribí la idea del video" autocomplete="off"></td>'
-        + VIR_PREGUNTAS.map(q => '<td><select class="modal-input" data-k="' + q[0] + '" aria-label="' + escapeHtml(q[1]) + '">' + virOpciones(['Sí', 'No'], f[q[0]]) + '</select></td>').join('')
-        + '<td><select class="modal-input vir-formato" data-k="formato" aria-label="Formato">' + virOpciones(VIR_FORMATOS.map(x => x[0]), f.formato) + '</select></td>'
+        + '<td class="vir-idea"><input type="text" class="vir-idea-in" data-k="idea" value="' + escapeHtml(f.idea) + '" placeholder="Escribí la idea del video" autocomplete="off"></td>'
+        + VIR_PREGUNTAS.map(q => '<td>' + virSiNo(q[0], f[q[0]]) + '</td>').join('')
+        + '<td><select class="vir-formato' + (f.formato ? '' : ' vacio') + '" data-k="formato" aria-label="Formato">' + virOpciones(VIR_FORMATOS.map(x => x[0]), f.formato) + '</select></td>'
         + '<td><div class="vir-pts ' + virClase(p) + '" data-pts>' + virTexto(p) + '</div></td>'
         + '<td><button type="button" class="vir-quitar" data-quitar title="Quitar esta idea" aria-label="Quitar esta idea">×</button></td></tr>';
     }).join('');
-    document.getElementById('virReglas').innerHTML = VIR_PREGUNTAS.map(q => '<div><b>' + escapeHtml(q[1]) + '</b> · Sí suma ' + virTexto(q[2]) + '</div>').join('')
-      + '<div><b>Formato</b> · ' + VIR_FORMATOS.map(x => escapeHtml(x[0]) + ' ' + virTexto(x[1])).join(' · ') + '</div>';
   }
   function abrirViralidad(){
     virFilas = virCargar();
@@ -4751,13 +4754,27 @@
     if(!campo || !tr) return;
     const f = virFilas[+tr.dataset.i]; if(!f) return;
     f[campo.dataset.k] = campo.value;
-    const p = virPuntos(f), cel = tr.querySelector('[data-pts]');
-    cel.textContent = virTexto(p); cel.className = 'vir-pts ' + virClase(p);
+    if(campo.tagName === 'SELECT') campo.classList.toggle('vacio', !campo.value);
+    virActualizarPuntos(tr, f);
     virGuardar();
   };
+  function virActualizarPuntos(tr, f){
+    const p = virPuntos(f), cel = tr.querySelector('[data-pts]');
+    cel.textContent = virTexto(p); cel.className = 'vir-pts ' + virClase(p);
+  }
   document.getElementById('virBody').addEventListener('input', virCambio);
   document.getElementById('virBody').addEventListener('change', virCambio);
   document.getElementById('virBody').addEventListener('click', (e) => {
+    // Sí / No: un clic marca; otro clic sobre el mismo lo desmarca.
+    const sn = e.target.closest('.vir-sn button');
+    if(sn){
+      const tr = sn.closest('tr[data-i]'), f = tr && virFilas[+tr.dataset.i]; if(!f) return;
+      const k = sn.parentNode.dataset.sn, v = sn.dataset.v;
+      f[k] = f[k] === v ? '' : v;
+      sn.parentNode.querySelectorAll('button').forEach(b => { b.className = f[k] === b.dataset.v ? (b.dataset.v === 'Sí' ? 'on-si' : 'on-no') : ''; });
+      virActualizarPuntos(tr, f); virGuardar();
+      return;
+    }
     if(!e.target.closest('[data-quitar]')) return;
     const tr = e.target.closest('tr[data-i]'); if(!tr) return;
     virFilas.splice(+tr.dataset.i, 1);
