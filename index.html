@@ -8399,7 +8399,7 @@
       return null;
     }
   }
-  const COLOR_RESULTADO = { 'Cierre': '#5fd39a', 'Seguimiento': '#e9c46a', 'No cierra': '#b9a9b4' };
+  const COLOR_RESULTADO = { 'Cierre': '#5fd39a', 'Seguimiento': '#e9c46a', 'No cierra': '#b9a9b4', 'Sin resultado': '#8c8c93' };
   function pintarShows(shows){
     const cont = document.getElementById('showsGrafico');
     if(!cont) return;
@@ -8517,7 +8517,8 @@
       showsTabActual = showsTracker ? { anio, mes, filas: showsTracker } : null;
       if(funnelPorDiaDatos) renderFunnelChart();
       if(showsTracker){
-        data.totales.shows = Math.max(data.totales.shows, showsTracker.length);
+        // Desde noviembre 2026, si la pestaña Shows tiene filas del mes, los shows son esas filas (show = llamada de Zoom con la closer); antes mandaba el mayor entre GHL y la pestaña.
+        data.totales.shows = (cierresDesdeVentas(claveDeMes(anio, mes)) && showsTracker.length) ? showsTracker.length : Math.max(data.totales.shows, showsTracker.length);
         data.totales.cierres = Math.max(data.totales.cierres, showsTracker.filter(s => s.resultado === 'Cierre').length);
         pintarShows(showsTracker);
       }
@@ -8588,16 +8589,19 @@
 
       // Tarjetas por fuente: shows, cierres y cash de llamadas completados con la pestaña "Shows" del Tracker.
       const fuentesTarjetas = JSON.parse(JSON.stringify(data.porFuente));
+      const showsDeLaTab = cierresDesdeVentas(claveDeMes(anio, mes)) && !!(showsTracker && showsTracker.length); // desde noviembre 2026 mandan las filas de la pestaña Shows, sin el mayor con GHL
       (showsTracker || []).forEach(r => {
+        if(showsDeLaTab && !r.fuente) return; // una fila sin fuente no crea una tarjeta "Sin fuente"
         const k = r.fuente || 'Sin fuente';
         const f = fuentesTarjetas[k] || (fuentesTarjetas[k] = { llamadas: 0, agendadas: 0, shows: 0, cierres: 0, ventas: 0 });
         f._tabShows = (f._tabShows || 0) + 1;
         if(r.resultado === 'Cierre'){ f._tabCierres = (f._tabCierres || 0) + 1; f._tabCash = (f._tabCash || 0) + (r.cash || 0); }
       });
       Object.entries(fuentesTarjetas).forEach(([k, f]) => {
+        if(showsDeLaTab && f._tabShows == null) f.shows = 0; // sin filas de esa fuente en la pestaña: cero shows
         if(f._tabShows == null) return;
         const enGhl = f.shows > 0 || k !== 'Webinar'; // en Webinar GHL cuenta ventas del webinar, no llamadas
-        f.shows = Math.max(f.shows, f._tabShows);
+        f.shows = showsDeLaTab ? f._tabShows : Math.max(f.shows, f._tabShows);
         if(enGhl){ f.cierres = Math.max(f.cierres, f._tabCierres || 0); f.ventas = Math.max(f.ventas, f._tabCash || 0); }
         else { f.cierres += f._tabCierres || 0; f.ventas += f._tabCash || 0; }
       });
