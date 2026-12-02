@@ -3489,6 +3489,7 @@
   // Talleres (producto "Talleres", ej. $397 por link) y upgrades (tipo de pago "Upgrade": una clienta que ya compró y mejora su plan) suman al cash, pero no son una venta de programa nueva.
   const esTaller = (v) => /taller/i.test((v && v.producto) || '');
   const esUpgrade = (v) => /upgrade/i.test((v && v.pago) || '');
+  // Definiciones (Thomas, dic 2026): show = llamada de Zoom con la closer (Gianie o Paula); una venta cerrada por mensaje cuenta solo para el cash, no como cierre; un upgrade es solo cash.
   // CRITERIO DE CIERRE (cambiarlo solo acá): venta de programa = fila de Ventas que no es "Cuota", ni "Talleres", ni "Upgrade".
   const cuentaComoCierre = (v) => !esCobroCuota(v) && !esTaller(v) && !esUpgrade(v);
   // Cobros que suman al cash pero no son cierre ni cuota (talleres y upgrades): se muestran aparte debajo de Cierres.
@@ -8598,10 +8599,16 @@
         if(r.resultado === 'Cierre'){ f._tabCierres = (f._tabCierres || 0) + 1; f._tabCash = (f._tabCash || 0) + (r.cash || 0); }
       });
       Object.entries(fuentesTarjetas).forEach(([k, f]) => {
-        if(showsDeLaTab && f._tabShows == null) f.shows = 0; // sin filas de esa fuente en la pestaña: cero shows
+        if(showsDeLaTab){
+          // Desde noviembre 2026, con filas en la pestaña Shows: shows, cierres y cash cobrado salen de la pestaña (sin el mayor con GHL, que guarda el valor de la oportunidad).
+          // Webinar es la excepción en cierres y cash: GHL ya cuenta ahí las ventas del webinar, y sumarles la pestaña las duplicaría.
+          f.shows = f._tabShows || 0;
+          if(k !== 'Webinar'){ f.cierres = f._tabCierres || 0; f.ventas = f._tabCash || 0; }
+          return;
+        }
         if(f._tabShows == null) return;
         const enGhl = f.shows > 0 || k !== 'Webinar'; // en Webinar GHL cuenta ventas del webinar, no llamadas
-        f.shows = showsDeLaTab ? f._tabShows : Math.max(f.shows, f._tabShows);
+        f.shows = Math.max(f.shows, f._tabShows);
         if(enGhl){ f.cierres = Math.max(f.cierres, f._tabCierres || 0); f.ventas = Math.max(f.ventas, f._tabCash || 0); }
         else { f.cierres += f._tabCierres || 0; f.ventas += f._tabCash || 0; }
       });
