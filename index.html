@@ -569,7 +569,7 @@
   #viralOverlay{ padding:0; align-items:stretch; justify-content:stretch; background:#13040a; backdrop-filter:none; }
   .modal-card.vir-card{ max-width:none; width:100%; height:100%; border-radius:0; border:0; box-shadow:none; text-align:left; overflow-y:auto; padding:26px clamp(16px,3vw,48px) 44px; background:#13040a; gap:16px; }
   .vir-tabla-wrap{ overflow-x:auto; }
-  .vir-tabla{ width:100%; min-width:1040px; border-collapse:separate; border-spacing:0 8px; font-size:13.5px; }
+  .vir-tabla{ width:100%; min-width:1180px; border-collapse:separate; border-spacing:0 8px; font-size:13.5px; }
   .vir-tabla th{ text-align:center; font-weight:500; color:#e9c46a; opacity:.85; font-size:12px; letter-spacing:.04em; padding:4px 6px 2px; }
   .vir-tabla th.vir-izq{ text-align:left; padding-left:16px; }
   .vir-tabla td{ padding:10px 6px; text-align:center; background:rgba(90,22,38,0.38); border-top:1px solid rgba(233,196,106,0.14); border-bottom:1px solid rgba(233,196,106,0.14); }
@@ -584,8 +584,11 @@
   .vir-si{ display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:44px; border:1px solid rgba(233,196,106,0.35); background:transparent; color:rgba(247,236,233,0.6); font:inherit; font-size:12.5px; padding:5px 10px; border-radius:999px; cursor:pointer; transition:min-width .15s,background .15s,color .15s,border-color .15s; }
   .vir-si:hover{ border-color:#e9c46a; color:var(--cream); }
   .vir-si.on{ min-width:70px; background:#e9c46a; border-color:#e9c46a; color:#3d0f1f; font-weight:600; }
-  .vir-formato{ appearance:none; -webkit-appearance:none; background:rgba(26,5,9,0.55) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23e9c46a' stroke-width='1.5' stroke-linecap='round'/></svg>") no-repeat right 12px center; border:1px solid rgba(233,196,106,0.35); border-radius:999px; color:var(--cream); font:inherit; font-size:13px; padding:7px 30px 7px 14px; min-width:160px; cursor:pointer; }
-  .vir-formato.vacio{ color:var(--text-dim); }
+  /* Formato: un botón por opción, uno solo prendido (dorado). Otro clic sobre el prendido lo apaga. */
+  .vir-fm{ display:flex; flex-wrap:wrap; justify-content:center; gap:5px; min-width:250px; max-width:290px; margin:0 auto; }
+  .vir-fm button{ border:1px solid rgba(233,196,106,0.35); background:transparent; color:rgba(247,236,233,0.6); font:inherit; font-size:12.5px; padding:5px 11px; border-radius:999px; cursor:pointer; transition:background .15s,color .15s,border-color .15s; }
+  .vir-fm button:hover{ border-color:#e9c46a; color:var(--cream); }
+  .vir-fm button.on{ background:#e9c46a; border-color:#e9c46a; color:#3d0f1f; font-weight:600; }
   .vir-pts{ width:96px; margin:0 auto; font-weight:700; font-size:16px; border-radius:999px; padding:5px 0; }
   .vir-pts.vir-alta{ background:#b7e1cd; color:#0f3d26; }
   .vir-pts.vir-baja{ background:#f4cccc; color:#5a1a1a; }
@@ -4724,7 +4727,6 @@
     try { localStorage.setItem(VIR_CLAVE, JSON.stringify({ filas: virFilas })); virEstado('Guardado en este navegador'); }
     catch(e){ virEstado('No se pudo guardar en este navegador (¿modo privado?)'); }
   }
-  function virOpciones(lista, actual){ return ['<option value="">Formato</option>'].concat(lista.map(o => '<option' + (o === actual ? ' selected' : '') + '>' + escapeHtml(o) + '</option>')).join(''); }
   function virSiNo(k, v){ return v === 'Sí' ? '<button type="button" class="vir-si on" data-sn="' + k + '" aria-pressed="true">✓ Sí</button>' : '<button type="button" class="vir-si" data-sn="' + k + '" aria-pressed="false">Sí</button>'; }
   function virPintar(){
     document.getElementById('virHead').innerHTML = '<tr><th></th><th class="vir-izq">Idea del vídeo</th>' + VIR_PREGUNTAS.map(q => '<th>' + escapeHtml(q[1]) + '</th>').join('') + '<th>Formato</th><th>Puntuación</th><th></th></tr>';
@@ -4733,7 +4735,7 @@
       return '<tr data-i="' + i + '"><td class="vir-n">' + (i + 1) + '</td>'
         + '<td class="vir-idea"><input type="text" class="vir-idea-in" data-k="idea" value="' + escapeHtml(f.idea) + '" placeholder="Escribí la idea del video" autocomplete="off"></td>'
         + VIR_PREGUNTAS.map(q => '<td>' + virSiNo(q[0], f[q[0]]) + '</td>').join('')
-        + '<td><select class="vir-formato' + (f.formato ? '' : ' vacio') + '" data-k="formato" aria-label="Formato">' + virOpciones(VIR_FORMATOS.map(x => x[0]), f.formato) + '</select></td>'
+        + '<td><div class="vir-fm">' + VIR_FORMATOS.map(x => '<button type="button" data-fm="' + escapeHtml(x[0]) + '"' + (f.formato === x[0] ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"') + '>' + escapeHtml(x[0]) + '</button>').join('') + '</div></td>'
         + '<td><div class="vir-pts ' + virClase(p) + '" data-pts>' + virTexto(p) + '</div></td>'
         + '<td><button type="button" class="vir-quitar" data-quitar title="Quitar esta idea" aria-label="Quitar esta idea">×</button></td></tr>';
     }).join('');
@@ -4753,7 +4755,6 @@
     if(!campo || !tr) return;
     const f = virFilas[+tr.dataset.i]; if(!f) return;
     f[campo.dataset.k] = campo.value;
-    if(campo.tagName === 'SELECT') campo.classList.toggle('vacio', !campo.value);
     virActualizarPuntos(tr, f);
     virGuardar();
   };
@@ -4764,6 +4765,15 @@
   document.getElementById('virBody').addEventListener('input', virCambio);
   document.getElementById('virBody').addEventListener('change', virCambio);
   document.getElementById('virBody').addEventListener('click', (e) => {
+    // Formato: se elige uno; otro clic sobre el mismo lo desmarca.
+    const fm = e.target.closest('.vir-fm button');
+    if(fm){
+      const tr = fm.closest('tr[data-i]'), f = tr && virFilas[+tr.dataset.i]; if(!f) return;
+      f.formato = f.formato === fm.dataset.fm ? '' : fm.dataset.fm;
+      fm.parentNode.querySelectorAll('button').forEach(b => { const on = b.dataset.fm === f.formato; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      virActualizarPuntos(tr, f); virGuardar();
+      return;
+    }
     // Un botón por pregunta: un clic lo prende (Sí), otro clic lo apaga (No).
     const sn = e.target.closest('.vir-si');
     if(sn){
