@@ -2052,10 +2052,12 @@
           <div class="kpi-card">
             <div class="kpi-label">Shows</div>
             <div class="kpi-value" id="ghlShows">–</div>
+            <div id="ghlShowsNota" style="font-size:12px;color:var(--text-dim);margin-top:4px;"></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Cierres</div>
             <div class="kpi-value" id="ghlCierres">–</div>
+            <div id="ghlCierresExtra" style="font-size:12px;color:var(--text-dim);margin-top:4px;"></div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">Cash collected</div>
@@ -3484,8 +3486,13 @@
   // Cierres = cobros de la pestaña Ventas que NO son "Cuota" (una cuota es un pago de una venta anterior). La fecha es la del cobro, no la del día en que se movió la tarjeta en GHL.
   const ventasNuevasDia = new Map(); // 'AAAA-MM-DD' -> ventas nuevas de ese día (de los meses ya leídos)
   const esCobroCuota = (v) => /cuota/i.test((v && v.pago) || '');
-  // CRITERIO DE CIERRE (cambiarlo solo acá): hoy cuenta cada fila de Ventas que no es "Cuota".
-  const cuentaComoCierre = (v) => !esCobroCuota(v);
+  // Talleres (producto "Talleres", ej. $397 por link) y upgrades (tipo de pago "Upgrade": una clienta que ya compró y mejora su plan) suman al cash, pero no son una venta de programa nueva.
+  const esTaller = (v) => /taller/i.test((v && v.producto) || '');
+  const esUpgrade = (v) => /upgrade/i.test((v && v.pago) || '');
+  // CRITERIO DE CIERRE (cambiarlo solo acá): venta de programa = fila de Ventas que no es "Cuota", ni "Talleres", ni "Upgrade".
+  const cuentaComoCierre = (v) => !esCobroCuota(v) && !esTaller(v) && !esUpgrade(v);
+  // Cobros que suman al cash pero no son cierre ni cuota (talleres y upgrades): se muestran aparte debajo de Cierres.
+  const esCobroAparte = (v) => !esCobroCuota(v) && !cuentaComoCierre(v);
   // La etiqueta "Cuota" se usa desde noviembre 2026: antes, los pagos en partes se contarían varias veces, así que esos meses siguen como estaban (GHL).
   const CIERRES_VENTAS_DESDE = '2026-11';
   const cierresDesdeVentas = (claveMes) => claveMes >= CIERRES_VENTAS_DESDE; // 'AAAA-MM' (o una fecha 'AAAA-MM-DD')
@@ -3507,7 +3514,8 @@
       const k = f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
       ventasNuevasDia.set(k, (ventasNuevasDia.get(k) || 0) + 1);
     });
-    return { cobros: c.d.length, nuevas: nuevas.length, nuevasCash: nuevas.reduce((a, v) => a + (v.cash || 0), 0) };
+    const aparte = c.d.filter(esCobroAparte);
+    return { cobros: c.d.length, nuevas: nuevas.length, nuevasCash: nuevas.reduce((a, v) => a + (v.cash || 0), 0), talleres: aparte.filter(esTaller).length, upgrades: aparte.filter(v => !esTaller(v)).length, aparteCash: aparte.reduce((a, v) => a + (v.cash || 0), 0) };
   }
   async function leerVentasMes(anio, mes0){
     const m = anio + '-' + String(mes0 + 1).padStart(2, '0'), c = ventasMesCache[m];
@@ -6908,7 +6916,7 @@
     // Cobros de cuotas (columna "Tipo de pago" = Cuota en la pestaña Ventas): son pagos de ventas anteriores, no se le cuentan como venta a nadie.
     const CUOTAS = 'Cuotas de ventas anteriores';
     const esCuota = (v) => /cuota/i.test(v.pago || '');
-    const ventas = (data.ventas || []).map(v => Object.assign({ vendio: esCuota(v) ? CUOTAS : v.setter || v.closer, cerro: esCuota(v) ? CUOTAS : v.closer, cuota: esCuota(v) }, v));
+    const ventas = (data.ventas || []).map(v => Object.assign({ vendio: esCuota(v) ? CUOTAS : v.setter || v.closer, cerro: esCuota(v) ? CUOTAS : v.closer, cuota: esCuota(v), aparte: !esCuota(v) && !cuentaComoCierre(v) }, v));
     const sin = 'Sin asignar';
     const agrupar = (campo) => {
       const g = {};
@@ -6919,7 +6927,7 @@
     const tarjetas = (titulo, r) => '<div style="grid-column:1/-1;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);">' + titulo + '</div>'
       + r.orden.map(k => '<div class="kpi-card"><div class="kpi-label">' + escDesglose(k) + '</div><div class="kpi-value">' + usdDesglose(r.g[k].cash) + '</div><div style="font-size:12px;color:var(--text-dim);margin-top:4px;">' + r.g[k].n + (r.g[k].n === 1 ? ' cobro' : ' cobros') + '</div></div>').join('');
     document.getElementById('desgloseResumen').innerHTML = ventas.length
-      ? tarjetas('Ventas nuevas y cuotas', (() => { const g = {}; ventas.forEach(v => { const k = v.cuota ? 'Cobros de cuotas' : 'Ventas nuevas'; (g[k] = g[k] || { cash: 0, n: 0 }); g[k].cash += v.cash; g[k].n++; }); return { g, orden: ['Ventas nuevas', 'Cobros de cuotas'].filter(k => g[k]) }; })())
+      ? tarjetas('Ventas nuevas, talleres y cuotas', (() => { const g = {}; ventas.forEach(v => { const k = v.cuota ? 'Cobros de cuotas' : v.aparte ? 'Talleres y upgrades' : 'Ventas nuevas'; (g[k] = g[k] || { cash: 0, n: 0 }); g[k].cash += v.cash; g[k].n++; }); return { g, orden: ['Ventas nuevas', 'Talleres y upgrades', 'Cobros de cuotas'].filter(k => g[k]) }; })())
         + tarjetas('Por quien agendó (se lleva el cash)', agrupar('vendio'))
         + (ventas.some(v => v.cerro) ? tarjetas('Cerradas por la closer', (() => { const r = agrupar('cerro'); r.orden = r.orden.filter(k => k !== sin); return r; })()) : '')
       : '';
@@ -8513,6 +8521,9 @@
         data.totales.cierres = Math.max(data.totales.cierres, showsTracker.filter(s => s.resultado === 'Cierre').length);
         pintarShows(showsTracker);
       }
+      // Desde noviembre 2026, si la pestaña Shows del Tracker no tiene filas del mes, los shows salen solo de GHL (fecha de movida de la tarjeta) y pueden estar incompletos.
+      { const nota = document.getElementById('ghlShowsNota');
+        if(nota){ const falta = cierresDesdeVentas(claveDeMes(anio, mes)) && !(showsTracker && showsTracker.length); nota.textContent = falta ? 'Incompleto: faltan cargar los shows de este mes' : ''; nota.title = falta ? 'La pestaña Shows del Tracker no tiene filas de este mes: el número sale solo de GHL (fecha en que se movió la tarjeta).' : ''; } }
       // Llamadas: salen de Zoom (columna Leads del Tracker). Agendadas: lo que cargan las setters en Métricas (GHL solo cuenta las tarjetas que alguien movió de etapa y se queda corto).
       data.totales.llamadas = null; // nunca se muestran las de GHL: si el Tracker no tiene el mes, queda un guion
       try {
@@ -8540,8 +8551,15 @@
       if(cierresDesdeVentas(claveDeMes(anio, mes))){
         // Cierres y AOV salen de la pestaña Ventas: cierres = ventas nuevas; AOV = cash de las ventas nuevas ÷ ventas nuevas (sin cuotas).
         fijarValorNumero('ghlCierres', rv ? rv.nuevas.toLocaleString('es-AR') : '–');
+        // Talleres y upgrades suman al cash pero no son cierre: se ven aparte para que no parezca que desaparecieron ventas.
+        { const ex = document.getElementById('ghlCierresExtra');
+          if(ex){
+            const partes = []; if(rv && rv.talleres) partes.push('+' + rv.talleres + (rv.talleres === 1 ? ' taller' : ' talleres')); if(rv && rv.upgrades) partes.push('+' + rv.upgrades + (rv.upgrades === 1 ? ' upgrade' : ' upgrades'));
+            ex.textContent = partes.join(' · '); ex.title = partes.length ? 'Cobros de talleres y upgrades: suman al cash pero no cuentan como cierre de programa.' : '';
+          } }
         fijarValorNumero('ghlAov', rv && rv.nuevas > 0 ? '$' + Math.round(rv.nuevasCash / rv.nuevas).toLocaleString('es-AR') : '–');
       } else {
+        { const ex = document.getElementById('ghlCierresExtra'); if(ex){ ex.textContent = ''; ex.title = ''; } }
         // Meses anteriores a noviembre 2026: cierres de llamadas + webinar, y AOV = cash ÷ esos cierres.
         const cierresTotal = (data.totales.cierres || 0) + (data.totales.cierresWebinar || 0);
         fijarValorNumero('ghlCierres', cierresTotal.toLocaleString('es-AR'));
