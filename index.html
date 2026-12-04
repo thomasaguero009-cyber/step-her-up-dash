@@ -953,6 +953,15 @@
   .en-pz i.ok{ background:rgba(76,175,120,0.18); color:#6fd49b; } .en-pz i.pronto{ background:rgba(240,170,60,0.2); color:#f0b04a; } .en-pz i.venc{ background:rgba(230,90,90,0.2); color:#f07a7a; }
   .en-plazos{ display:grid; gap:6px; margin-top:2px; } .en-plazo{ display:flex; justify-content:space-between; gap:10px; align-items:center; font-size:12.5px; }
   .en-plazo em{ font-style:normal; font-size:11px; font-weight:700; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,0.07); } .en-plazo em.ok{ background:rgba(76,175,120,0.18); color:#6fd49b; } .en-plazo em.pronto{ background:rgba(240,170,60,0.2); color:#f0b04a; } .en-plazo em.venc{ background:rgba(230,90,90,0.2); color:#f07a7a; }
+  .en-tabla td.en-ct{ width:1%; white-space:nowrap; }
+  .en-cont{ display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+  .en-cont input{ position:absolute; opacity:0; width:0; height:0; }
+  .en-cont-caja{ width:24px; height:24px; border-radius:7px; border:1.5px solid rgba(233,196,106,0.55); background:rgba(255,255,255,0.04); display:flex; align-items:center; justify-content:center; transition:background .2s ease, border-color .2s ease; }
+  .en-cont:hover .en-cont-caja{ border-color:#e9c46a; }
+  .en-cont input:focus-visible + .en-cont-caja{ outline:2px solid #e9c46a; outline-offset:2px; }
+  .en-cont.on .en-cont-caja{ background:linear-gradient(90deg,#b8892b,#e9c46a 55%,#cfa24a); border-color:#e9c46a; }
+  .en-cont.on .en-cont-caja::after{ content:''; width:6px; height:11px; border:solid #2a0a13; border-width:0 2.5px 2.5px 0; transform:rotate(45deg) translate(-1px,-1px); }
+  .en-cont small{ color:var(--text-dim); font-size:12px; min-width:34px; }
   .en-tabla tr.en-fila{ cursor:pointer; }
   .en-tabla tr.en-fila td{ transition:background .25s ease; }
   .en-tabla tr.en-fila:hover td, .en-tabla tr.en-fila.sel td{ background:rgba(255,255,255,0.05); }
@@ -3204,9 +3213,24 @@
       case 'estado': return ENT_PRIORIDAD[a.estado];
       case 'compra': return a.fechaCompra || (a.high || a.low || {}).inicio || null;
       case 'avance': return entProg(a);
+      case 'contactada': return entContactadas[a.contactId] ? 1 : 0;   // asc = primero las que faltan por contactar
     }
     return 0;
   };
+  // "Ya la contacté": se guarda en este navegador (id de la alumna → día en que la marcaste).
+  let entContactadas = {};
+  try { entContactadas = JSON.parse(localStorage.getItem('shu_ent_contactadas') || '{}') || {}; } catch(e){}
+  const entHoy = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  function entMarcarContacto(id, si){
+    if(si) entContactadas[id] = entHoy(); else delete entContactadas[id];
+    try { localStorage.setItem('shu_ent_contactadas', JSON.stringify(entContactadas)); } catch(e){}
+  }
+  function entContactoTxt(f){
+    if(!f) return '';
+    if(f === entHoy()) return 'hoy';
+    const [y, m, d] = f.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-PR', { day: 'numeric', month: 'short' });
+  }
   function entOrdenar(filas){
     const f = entOrden.dir === 'asc' ? 1 : -1;
     return filas.slice().sort((x, y) => {
@@ -3262,9 +3286,9 @@
       <a class="en-crm" target="_blank" rel="noopener" href="https://app.fortunacrm.ai/v2/location/6cXs7Gwtzk0m50TZkWPg/contacts/detail/${encodeURIComponent(a.contactId)}">Abrir en el CRM →</a>
     </div>`;
   }
-  const entCols = () => [['nombre', 'Alumna'], ['etapa', entTab === 'psicologa' ? 'Etapa psicóloga' : 'Etapa'], ['llamadas', entTab === 'psicologa' ? 'Sesiones' : 'Llamadas 1:1'], ['proximo', 'Próximo paso'], ['vence', 'Plazos'], ['estado', 'Estado']];
+  const entCols = () => [['nombre', 'Alumna'], ['contactada', 'Contactada'], ['etapa', entTab === 'psicologa' ? 'Etapa psicóloga' : 'Etapa'], ['llamadas', entTab === 'psicologa' ? 'Sesiones' : 'Llamadas 1:1'], ['proximo', 'Próximo paso'], ['vence', 'Plazos'], ['estado', 'Estado']];
   function entFilaFicha(a, abierta){
-    return `<tr class="en-ficha"><td colspan="6"><div class="en-fx${abierta ? ' open' : ''}"><div class="en-fxin">${entFicha(a)}</div></div></td></tr>`;
+    return `<tr class="en-ficha"><td colspan="7"><div class="en-fx${abierta ? ' open' : ''}"><div class="en-fxin">${entFicha(a)}</div></div></td></tr>`;
   }
   function renderEntregaTabla(anim){
     const def = ENT_TABS.find(t => t[0] === entTab), q = entTexto.trim().toLowerCase();
@@ -3280,6 +3304,7 @@
       const abierta = entAbierta === a.contactId;
       return `<tr class="en-fila${abierta ? ' sel' : ''}" data-id="${e(a.contactId)}" style="--i:${Math.min(idx, 14)}">
         <td><div class="en-al"><span class="en-ini">${e(entIniciales(a.nombre))}</span><div><span class="en-nom">${e(a.nombre)}</span>${tipo}${nc}${entOferta(a) ? `<small class="en-of">${e(entOferta(a))}</small>` : ''}</div></div></td>
+        <td class="en-ct"><label class="en-cont${entContactadas[a.contactId] ? ' on' : ''}"><input type="checkbox" data-ct="${e(a.contactId)}"${entContactadas[a.contactId] ? ' checked' : ''} aria-label="Ya contacté a ${e(a.nombre)}"><span class="en-cont-caja"></span><small>${e(entContactoTxt(entContactadas[a.contactId]))}</small></label></td>
         <td>${e(etapa)}</td>
         <td>${ll ? entDots(ll.hechas, ll.total) : (!psi && (a.low || a.webinar) && !a.high ? (a.webinar ? entDots(a.auditoria && a.auditoria.hecha ? 1 : 0, 1) : entDots(0, 0)) : '<span class="en-mut">—</span>')}</td>
         <td>${a.proximoPaso ? e(a.proximoPaso) : '<span class="en-mut">—</span>'}</td>
@@ -3298,6 +3323,14 @@
     }
     box.querySelectorAll('th').forEach(th => th.addEventListener('click', () => entOrdenarPor(th.dataset.c)));
     box.querySelectorAll('tr.en-fila').forEach(tr => tr.addEventListener('click', () => entAlternarFicha(tr)));
+    box.querySelectorAll('td.en-ct').forEach(td => {
+      td.addEventListener('click', ev => ev.stopPropagation());   // marcar no abre la ficha
+      td.querySelector('input').addEventListener('change', ev => {
+        const inp = ev.target; entMarcarContacto(inp.dataset.ct, inp.checked);
+        const lab = inp.closest('.en-cont'); lab.classList.toggle('on', inp.checked);
+        lab.querySelector('small').textContent = inp.checked ? 'hoy' : '';
+      });
+    });
   }
   // La ficha se abre y se cierra con animación, sin volver a dibujar la tabla.
   function entAlternarFicha(tr){
