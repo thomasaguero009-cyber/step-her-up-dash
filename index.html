@@ -3182,8 +3182,8 @@
   // ===== Entrega de alumnas (datos del Worker /entrega: GHL + hoja de ventas + hoja de Johanna; solo lectura) =====
   let ENTREGA = null, entTab = 'todas', entTexto = '', entAbierta = null;
   const ENT_ORDENES = { 'vence:asc': 'Vence primero', 'vence:desc': 'Vence último', 'nombre:asc': 'Nombre A-Z', 'compra:desc': 'Compra más reciente', 'avance:asc': 'Menos avance' };
-  let entOrden = { col: 'vence', dir: 'asc' };
-  try { const g = JSON.parse(localStorage.getItem('shu_ent_orden') || 'null'); if(g && g.col && (g.dir === 'asc' || g.dir === 'desc')) entOrden = g; } catch(e){}
+  let entOrden = { col: 'compra', dir: 'desc' };   // por defecto: la que se unió más recién, arriba
+  try { const g = JSON.parse(localStorage.getItem('shu_ent_orden2') || 'null'); if(g && g.col && (g.dir === 'asc' || g.dir === 'desc')) entOrden = g; } catch(e){}
   const ENT_TABS = [
     ['todas', 'Todas (activas)', a => a.estado !== 'terminada'],
     ['high', 'High ticket', a => a.tipo === 'high' && a.estado !== 'terminada'],
@@ -3349,7 +3349,7 @@
     setTimeout(() => { const r = nueva.getBoundingClientRect(); if(r.bottom > innerHeight - 20) window.scrollBy({ top: Math.min(r.bottom - innerHeight + 40, r.top - 90), behavior: 'smooth' }); }, 220);
   }
   function entGuardarOrden(){
-    try { localStorage.setItem('shu_ent_orden', JSON.stringify(entOrden)); } catch(e){}
+    try { localStorage.setItem('shu_ent_orden2', JSON.stringify(entOrden)); } catch(e){}
     const sel = document.getElementById('entOrden'), k = `${entOrden.col}:${entOrden.dir}`;
     sel.value = ENT_ORDENES[k] ? k : 'otro';
   }
