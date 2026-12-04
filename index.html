@@ -2839,6 +2839,7 @@
       <div class="en-kpis" id="entKpis"></div>
       <div class="en-tools">
         <input type="search" id="entBuscar" class="en-in" placeholder="Buscar por nombre, correo o teléfono" autocomplete="off">
+        <label class="en-ord" style="margin-left:0;">Tipo <select id="entTipo" class="en-in"><option value="">Todas</option><option value="high">High</option><option value="low">Low</option></select></label>
         <label class="en-ord">Ordenar por <select id="entOrden" class="en-in"></select></label>
       </div>
       <div class="en-tablewrap" id="entTabla"></div>
@@ -3182,6 +3183,8 @@
   // ===== Entrega de alumnas (datos del Worker /entrega: GHL + hoja de ventas + hoja de Johanna; solo lectura) =====
   let ENTREGA = null, entTab = 'todas', entTexto = '', entAbierta = null;
   const ENT_ORDENES = { 'vence:asc': 'Vence primero', 'vence:desc': 'Vence último', 'nombre:asc': 'Nombre A-Z', 'compra:desc': 'Compra más reciente', 'compra:asc': 'Compra más antigua', 'avance:asc': 'Menos avance' };
+  let entTipo = '';   // filtro extra: '' todas, 'high' o 'low' (se combina con la pestaña de arriba)
+  const entPorTipo = a => !entTipo || a.tipo === entTipo;
   let entOrden = { col: 'compra', dir: 'desc' };   // por defecto: la que se unió más recién, arriba
   try { const g = JSON.parse(localStorage.getItem('shu_ent_orden2') || 'null'); if(g && g.col && (g.dir === 'asc' || g.dir === 'desc')) entOrden = g; } catch(e){}
   const ENT_TABS = [
@@ -3292,7 +3295,7 @@
   }
   function renderEntregaTabla(anim){
     const def = ENT_TABS.find(t => t[0] === entTab), q = entTexto.trim().toLowerCase();
-    const filas = entOrdenar(ENTREGA.alumnas.filter(def[2]).filter(a => entBusca(a, q)));
+    const filas = entOrdenar(ENTREGA.alumnas.filter(def[2]).filter(entPorTipo).filter(a => entBusca(a, q)));
     if(entAbierta && !filas.some(a => a.contactId === entAbierta)) entAbierta = null;
     const e = escapeHtml, psi = entTab === 'psicologa';
     const flecha = c => entOrden.col === c ? (entOrden.dir === 'asc' ? ' ↑' : ' ↓') : '';
@@ -3359,7 +3362,7 @@
   }
   let entKpiPrevio = {};
   function renderEntregaKpis(){
-    const def = ENT_TABS.find(t => t[0] === entTab), v = ENTREGA.alumnas.filter(def[2]);
+    const def = ENT_TABS.find(t => t[0] === entTab), v = ENTREGA.alumnas.filter(def[2]).filter(entPorTipo);
     const n = k => v.filter(a => a.estado === k).length;
     const k = [['En esta vista', v.length, '#c98aa0'], ['Activas', n('al_dia'), '#5fd39a'], ['Por agendar', n('falta_agendar'), '#7fb2f0'], ['Vencen en 30 días', n('por_vencer'), '#e9c46a'], ['Vencidas', n('vencida'), '#ff8a8a']];
     const box = document.getElementById('entKpis');
@@ -3415,6 +3418,7 @@
     sel.innerHTML = Object.entries(ENT_ORDENES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('') + '<option value="otro">Según la columna</option>';
     sel.addEventListener('change', () => { if(sel.value === 'otro') return; const [col, dir] = sel.value.split(':'); entOrden = { col, dir }; entGuardarOrden(); if(ENTREGA) renderEntregaTabla(true); });
     document.getElementById('entBuscar').addEventListener('input', ev => { entTexto = ev.target.value; if(ENTREGA) renderEntregaTabla(false); });
+    document.getElementById('entTipo').addEventListener('change', ev => { entTipo = ev.target.value; if(ENTREGA){ renderEntregaKpis(); renderEntregaTabla(true); } });
     entGuardarOrden();
   })();
   function entrarAEntrega(){
