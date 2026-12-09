@@ -2839,7 +2839,7 @@
       <div class="en-kpis" id="entKpis"></div>
       <div class="en-tools">
         <input type="search" id="entBuscar" class="en-in" placeholder="Buscar por nombre, correo o teléfono" autocomplete="off">
-        <label class="en-ord" style="margin-left:0;">Tipo <select id="entTipo" class="en-in"><option value="">Todas</option><option value="high">High</option><option value="low">Low</option></select></label>
+        <label class="en-ord" style="margin-left:0;">Tipo <select id="entTipo" class="en-in"><option value="">Todas</option><option value="high">High</option><option value="low">Low</option><option value="anterior">Oferta anterior</option></select></label>
         <label class="en-ord">Ordenar por <select id="entOrden" class="en-in"></select></label>
       </div>
       <div class="en-tablewrap" id="entTabla"></div>
@@ -3183,7 +3183,7 @@
   // ===== Entrega de alumnas (datos del Worker /entrega: GHL + hoja de ventas + hoja de Johanna; solo lectura) =====
   let ENTREGA = null, entTab = 'todas', entTexto = '', entAbierta = null;
   const ENT_ORDENES = { 'vence:asc': 'Vence primero', 'vence:desc': 'Vence último', 'nombre:asc': 'Nombre A-Z', 'compra:desc': 'Compra más reciente', 'compra:asc': 'Compra más antigua', 'avance:asc': 'Menos avance' };
-  let entTipo = '';   // filtro extra: '' todas, 'high' o 'low' (se combina con la pestaña de arriba)
+  let entTipo = '';   // filtro extra: '' todas, 'high', 'low' o 'anterior' (se combina con la pestaña de arriba)
   const entPorTipo = a => !entTipo || a.tipo === entTipo;
   let entOrden = { col: 'compra', dir: 'desc' };   // por defecto: la que se unió más recién, arriba
   try { const g = JSON.parse(localStorage.getItem('shu_ent_orden2') || 'null'); if(g && g.col && (g.dir === 'asc' || g.dir === 'desc')) entOrden = g; } catch(e){}
