@@ -647,6 +647,16 @@
   .ret-tabla th, .ret-tabla td{ text-align:left; padding:7px 8px; border-bottom:1px solid var(--border); }
   .ret-tabla th{ color:var(--text-dim); font-weight:600; font-size:12px; }
   .ret-tabla small{ color:var(--text-dim); }
+  .ret-layout.sin-video{ grid-template-columns:1fr; }
+  .ret-layout.sin-video .ret-der{ display:none; }
+  .ret-toques{ display:flex; flex-direction:column; gap:8px; margin-top:6px; }
+  .ret-toques h4{ margin:0; font-size:14px; color:var(--cream); }
+  .ret-toques p{ margin:0; font-size:13px; color:var(--text-dim); }
+  .ret-toques p b{ color:var(--cream); }
+  .ret-toque{ display:grid; grid-template-columns:92px 1fr 26px; gap:10px; align-items:center; background:none; border:0; padding:2px 0; font:inherit; font-size:12.5px; color:var(--text-dim); text-align:left; cursor:pointer; }
+  .ret-toque i{ display:block; height:10px; border-radius:5px; background:rgba(247,134,152,.45); }
+  .ret-toque.max{ color:var(--cream); }
+  .ret-toque.max i{ background:#f78698; }
   .utm-field{ display:flex; flex-direction:column; gap:6px; }
   .utm-field label{ font-size:12px; color:var(--text-dim); font-weight:600; }
   .utm-meta{ display:flex; flex-direction:column; gap:6px; padding:14px; border-radius:12px; background:rgba(240,168,190,0.08); border:1px solid rgba(240,168,190,0.35); }
@@ -1793,10 +1803,11 @@
   <div class="modal-overlay" id="retOverlay">
     <div class="modal-card ret-card">
       <div class="ret-cabecera">
-        <div class="modal-title">Retención del video (VSL)</div>
+        <div class="modal-title" id="retTitulo">Retención del video (VSL)</div>
         <button type="button" class="ghost-link-btn" id="retCerrar">Cerrar</button>
       </div>
       <div class="ret-top">
+        <div class="ret-vsel" id="retTipo"><button type="button" data-t="video" class="on">Video</button><button type="button" data-t="landing">Landing</button></div>
         <select id="retDias" class="modal-input" aria-label="Período">
           <option value="7">Últimos 7 días</option>
           <option value="14">Últimos 14 días</option>
@@ -1811,6 +1822,7 @@
           <div id="retGrafico"></div>
           <div id="retLectura" class="ret-lectura">Pasá el mouse por el gráfico para ver cada momento. Tocá un punto para ir a ese segundo del video.</div>
           <div id="retTabla"></div>
+          <div class="ret-toques" id="retToques"></div>
         </div>
         <div class="ret-der">
           <div class="ret-der-tit">Ver el video</div>
@@ -4844,6 +4856,9 @@
   const RET_COLOR_NUEVA = '#5fd39a'; // la landing más nueva siempre va en verde
   const RET_COLORES = ['#f0a8be', '#e9d3a0', '#8ab4f8', '#c792ea', '#ffb86b', '#7fe0e0'];
   let retDatos = null, retVisibles = {};
+  let retTipo = 'video'; // 'video' = cuánto miran el video · 'landing' = cuánto se quedan en la página
+  const RET_NOMBRES_LANDING = { dorado: 'Landing dorada', viejo: 'Landing vieja' };
+  const retEsLanding = () => retTipo === 'landing';
   // Video que ve la gente en cada versión (el panel lo muestra para ver hasta qué segundo llegaron).
   const RET_VID_BASE = 'https://step-her-up-calendar.thomasaguero009.workers.dev/videos/';
   const RET_VID_LARGO = { src: RET_VID_BASE + 'gianie-april-vsl-720.mp4', poster: '' };
@@ -4881,7 +4896,9 @@
     vs.forEach(v => { d.versiones[v] = { ...d.versiones[v], h: limpio(d.versiones[v].h) }; });
     const h = [];
     let fin = 0, ap = 0;
-    vs.forEach(v => { const x = d.versiones[v]; fin += x.fin; ap += x.ap; x.h.forEach((c, i) => { h[i] = (h[i] || 0) + (c || 0); }); });
+    const a = [];
+    vs.forEach(v => { const x = d.versiones[v]; fin += x.fin; ap += x.ap; x.h.forEach((c, i) => { h[i] = (h[i] || 0) + (c || 0); }); (x.a || []).forEach((c, i) => { a[i] = (a[i] || 0) + (c || 0); }); });
+    const nombres = d.tipo === 'landing' ? RET_NOMBRES_LANDING : RET_NOMBRES;
     // Orden de aparición que lleva el Worker: la última es la landing más nueva y siempre va en verde; las anteriores toman los otros colores en orden.
     const ya = d.orden || [];
     const ord = ya.filter(v => vs.includes(v)).concat(vs.filter(v => !ya.includes(v)));
@@ -4889,8 +4906,8 @@
     const nueva = ord.filter(v => v !== 'viejo').pop();
     let extra = 0;
     // n = personas que dieron play = las que llegaron al primer tramo (h[0]). Es más fiable que el contador "empezaron", que se pierde si un aviso falla.
-    return [{ k: 't', nombre: 'Total', color: '#f7ece9', fin, ap, h, n: h[0] || 0 }].concat(ord.map(v => ({
-      k: v, nombre: RET_NOMBRES[v] || ('Versión ' + v), color: v === 'viejo' ? '#7ec8ff' : v === nueva ? RET_COLOR_NUEVA : RET_COLORES[(extra++) % RET_COLORES.length], ...d.versiones[v], n: (d.versiones[v].h || [])[0] || 0
+    return [{ k: 't', nombre: 'Total', color: '#f7ece9', fin, ap, h, a, n: h[0] || 0 }].concat(ord.map(v => ({
+      k: v, nombre: nombres[v] || ('Versión ' + v), color: v === 'viejo' ? '#7ec8ff' : v === nueva ? RET_COLOR_NUEVA : RET_COLORES[(extra++) % RET_COLORES.length], ...d.versiones[v], n: (d.versiones[v].h || [])[0] || 0
     })));
   }
   function abrirRetencion(){
@@ -4999,7 +5016,8 @@
     let clave = '';
     try { clave = sessionStorage.getItem('shu_estr_key') || ''; } catch(e){}
     try {
-      const res = await fetch(WORKER_URL + '/admin/vsl-retencion?dias=' + document.getElementById('retDias').value, { headers: { 'X-Admin-Key': clave } });
+      const pedido = retTipo;
+      const res = await fetch(WORKER_URL + '/admin/vsl-retencion?dias=' + document.getElementById('retDias').value + (pedido === 'landing' ? '&tipo=landing' : ''), { headers: { 'X-Admin-Key': clave } });
       if(res.status === 401){
         try { sessionStorage.removeItem('shu_estr_key'); sessionStorage.removeItem('shu_admin_utm_ok'); } catch(e){}
         msg.textContent = 'El servidor no aceptó la contraseña de Admin. Salí y volvé a entrar a Admin.';
@@ -5007,12 +5025,46 @@
       }
       const d = await res.json();
       if(!res.ok || !d.ok) throw new Error(d.error || res.status);
+      if(pedido !== retTipo) return; // cambió de vista mientras cargaba
+      // Un servidor sin la novedad ignora el pedido y devuelve los datos del video: no se muestran como si fueran de la landing.
+      if(pedido === 'landing' && d.tipo !== 'landing'){ retDatos = null; retLimpiar(); msg.textContent = 'La retención de las landings todavía no está activada en el servidor.'; return; }
       retDatos = d;
       msg.textContent = '';
       dibujarRetencion();
     } catch(e){
       msg.textContent = 'No se pudo cargar la retención (' + e.message + ').';
     }
+  }
+  function retLimpiar(){ ['retLeyenda', 'retGrafico', 'retTabla', 'retToques'].forEach(id => { document.getElementById(id).innerHTML = ''; }); }
+  function retCambiarTipo(t){
+    if(t === retTipo) return;
+    retTipo = t; retDatos = null; retVisibles = {};
+    document.querySelectorAll('#retTipo button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    document.getElementById('retTitulo').textContent = retEsLanding() ? 'Retención de las landings' : 'Retención del video (VSL)';
+    document.querySelector('#retOverlay .ret-layout').classList.toggle('sin-video', retEsLanding());
+    document.getElementById('retLectura').textContent = retEsLanding() ? 'Pasá el mouse por el gráfico para ver cuánta gente seguía en la página en cada segundo.' : 'Pasá el mouse por el gráfico para ver cada momento. Tocá un punto para ir a ese segundo del video.';
+    if(retEsLanding()) retVid().pause();
+    retLimpiar();
+    cargarRetencion();
+  }
+  document.querySelectorAll('#retTipo button').forEach(b => b.addEventListener('click', () => retCambiarTipo(b.dataset.t)));
+  // En qué momento tocan el botón: en el video, el minuto en que estaba; en la landing, cuánto llevaban en la página.
+  function retPintarToques(series, paso){
+    const caja = document.getElementById('retToques');
+    const con = series.filter(s => s.k !== 't' && s.n);
+    const boton = retEsLanding() ? 'el botón' : '“Aplicar”';
+    const titulo = `<h4>¿Cuándo tocan ${boton}?</h4>`;
+    const bloques = con.map(s => {
+      const filas = (s.a || []).map((c, i) => ({ i, c: c || 0 })).filter(x => x.c > 0);
+      if(!filas.length) return '';
+      const total = filas.reduce((t, x) => t + x.c, 0), max = Math.max(...filas.map(x => x.c));
+      const top = filas.find(x => x.c === max);
+      const ver = filas.slice().sort((a, b) => b.c - a.c).slice(0, 8).sort((a, b) => a.i - b.i);
+      return `<p><b style="color:${s.color}">${s.nombre}</b>: lo tocan más entre <b>${retMin(top.i * paso)} y ${retMin((top.i + 1) * paso)}</b> (${top.c} de ${total}).</p>` +
+        ver.map(x => `<button type="button" class="ret-toque${x.c === max ? ' max' : ''}" data-s="${x.i * paso}"><span>${retMin(x.i * paso)}–${retMin((x.i + 1) * paso)}</span><span><i style="width:${Math.round(x.c / max * 100)}%"></i></span><span>${x.c}</span></button>`).join('');
+    }).join('');
+    caja.innerHTML = titulo + (bloques || '<p>Todavía no hay toques con el momento guardado. Se cuentan desde que se activó.</p>');
+    if(!retEsLanding()) caja.querySelectorAll('.ret-toque').forEach(b => b.addEventListener('click', () => retIrA(+b.dataset.s)));
   }
   // ----- Video al lado de la curva: elegir versión, ir a un segundo, y ver cuánta gente seguía en ese momento -----
   const retVid = () => document.getElementById('retVideo');
@@ -5084,7 +5136,7 @@
   // Mueve la línea rosa de la curva al segundo donde está el video y dice cuánta gente seguía viendo en ese momento.
   function retPosMarca(){
     const el = retVid(), m = document.getElementById('retMarca'), lec = document.getElementById('retVLectura');
-    if(!retGeom || !m || !lec) return;
+    if(!retGeom || !m || !lec || retEsLanding()) return;
     const t = el && isFinite(el.currentTime) ? el.currentTime : 0;
     const s = retSerieSel();
     if(!s){ m.style.display = 'none'; return; }
@@ -5102,8 +5154,11 @@
   function dibujarRetencion(){
     const d = retDatos;
     if(!d) return;
-    const paso = d.paso || 15, dur = d.dur || 637;
+    const paso = d.paso || 15;
     const series = retSeries(d);
+    // La landing no tiene un largo fijo: el gráfico llega hasta donde llegó alguien (mínimo 30 s).
+    const dur = retEsLanding() ? Math.max(30, ((series[0].h.length || 1) - 1) * paso) : (d.dur || 637);
+    const cadaEje = !retEsLanding() ? 120 : dur <= 60 ? 10 : dur <= 180 ? 30 : dur <= 360 ? 60 : 120;
     series.forEach(s => { if(!(s.k in retVisibles)) retVisibles[s.k] = true; });
     document.getElementById('retLeyenda').innerHTML = series.map(s =>
       `<label><input type="checkbox" data-k="${s.k}"${retVisibles[s.k] ? ' checked' : ''}><i style="background:${s.color}"></i>${s.nombre} (${s.n})</label>`).join('');
@@ -5115,7 +5170,7 @@
     retGeom = { W, H, L, pw, T, ph, X, dur, paso, series };
     let svg = `<svg viewBox="0 0 ${W} ${H}" id="retSvg" role="img" aria-label="Retención del video" style="cursor:pointer">`;
     for(let p = 0; p <= 1.001; p += 0.25) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(p)}" y2="${Y(p)}" stroke="rgba(255,255,255,0.12)"/><text x="${L - 6}" y="${Y(p) + 4}" text-anchor="end" font-size="11" fill="rgba(247,236,233,0.72)">${Math.round(p * 100)}%</text>`;
-    for(let seg = 0; seg <= dur; seg += 120) svg += `<text x="${X(seg)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="rgba(247,236,233,0.72)">${retMin(seg)}</text>`;
+    for(let seg = 0; seg <= dur; seg += cadaEje) svg += `<text x="${X(seg)}" y="${H - 8}" text-anchor="middle" font-size="11" fill="rgba(247,236,233,0.72)">${retMin(seg)}</text>`;
     // Dibujo: primero el relleno suave de cada curva (mismo color, bien transparente) y encima las líneas, para que las líneas siempre se vean.
     const retPuntos = (s) => {
       // Solo para dibujar: se alisa dos veces (promedio con los vecinos) para que la línea sea más curva; la lectura al pasar el mouse y la tabla usan los números exactos.
@@ -5135,7 +5190,7 @@
       if(s.n < 30) P.forEach(p => { svg += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.2" fill="${s.color}" opacity="0.8"/>`; });
     });
     svg += `<line id="retGuia" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="rgba(255,255,255,0.45)" style="display:none"/><line id="retMarca" x1="0" x2="0" y1="${T}" y2="${T + ph}" stroke="#f78698" stroke-width="2.5" style="display:none"/></svg>`;
-    document.getElementById('retGrafico').innerHTML = tot.n ? svg : '<p class="modal-sub">Todavía no hay datos de retención en este período. Aparecen cuando la VSL nueva esté publicada y alguien vea el video.</p>';
+    document.getElementById('retGrafico').innerHTML = tot.n ? svg : '<p class="modal-sub">' + (retEsLanding() ? 'Todavía no hay visitas medidas en las landings en este período.' : 'Todavía no hay datos de retención en este período. Aparecen cuando la VSL nueva esté publicada y alguien vea el video.') + '</p>';
     const lectura = document.getElementById('retLectura');
     const svgEl = document.getElementById('retSvg');
     if(svgEl){
@@ -5146,11 +5201,11 @@
         const i = Math.max(0, Math.min(Math.round((x - L) / pw * dur / paso), Math.floor(dur / paso)));
         const g = document.getElementById('retGuia');
         g.setAttribute('x1', X(i * paso)); g.setAttribute('x2', X(i * paso)); g.style.display = '';
-        lectura.textContent = 'A los ' + retMin(i * paso) + ' del video: ' + series.filter(s => retVisibles[s.k] && s.n).map(s => s.nombre + ' ' + retPct(s.h[i] || 0, s.n) + ' (' + (s.h[i] || 0) + ' de ' + s.n + ')').join(' · ');
+        lectura.textContent = 'A los ' + retMin(i * paso) + (retEsLanding() ? ' en la página: ' : ' del video: ') + series.filter(s => retVisibles[s.k] && s.n).map(s => s.nombre + ' ' + retPct(s.h[i] || 0, s.n) + ' (' + (s.h[i] || 0) + ' de ' + s.n + ')').join(' · ');
       };
       svgEl.addEventListener('mousemove', mover);
       const segDe = (ev) => { const r = svgEl.getBoundingClientRect(); const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX); const x = (cx - r.left) / r.width * W; return Math.max(0, Math.min(dur, Math.round((x - L) / pw * dur))); };
-      svgEl.addEventListener('click', (ev) => retIrA(segDe(ev)));
+      svgEl.addEventListener('click', (ev) => { if(!retEsLanding()) retIrA(segDe(ev)); });
       svgEl.addEventListener('touchstart', mover, { passive: true });
       svgEl.addEventListener('touchmove', mover, { passive: true });
     }
@@ -5161,9 +5216,19 @@
       if(s.k === 't'){ const n = conMitad.reduce((a, x) => a + x.n, 0); return n ? retPct(conMitad.reduce((a, x) => a + (x.h[mitadDe(x)] || 0), 0), n) : '–'; }
       const m = mitadDe(s); return m === null ? '–' : retPct(s.h[m] || 0, s.n);
     };
+    const aLos = (s, seg) => retPct(s.h[Math.round(seg / paso)] || 0, s.n);
+    const pocas = tot.n < 30 ? 'Todavía son pocas personas (' + tot.n + '): la curva puede cambiar mucho.' : '';
+    if(retEsLanding()){
+      document.getElementById('retTabla').innerHTML = `<table class="ret-tabla"><thead><tr><th></th><th>Visitas</th><th>Siguen a los 10 s</th><th>Siguen a los 30 s</th><th>Llegaron abajo</th><th>Tocaron el botón</th></tr></thead><tbody>${
+        series.map(s => `<tr><td><b style="color:${s.color}">${s.nombre}</b></td><td>${s.n}</td><td>${aLos(s, 10)}</td><td>${aLos(s, 30)}</td><td>${s.fin} <small>${retPct(s.fin, s.n)}</small></td><td>${s.ap} <small>${retPct(s.ap, s.n)}</small></td></tr>`).join('')
+      }</tbody></table><p class="modal-sub" style="margin-top:8px;">${pocas}</p>`;
+      retPintarToques(series, paso);
+      return;
+    }
     document.getElementById('retTabla').innerHTML = `<table class="ret-tabla"><thead><tr><th></th><th>Empezaron el video</th><th>Siguen a los 30 s</th><th>Llegan a la mitad</th><th>Llegaron al final</th><th>Tocaron "Aplicar"</th></tr></thead><tbody>${
       series.map(s => `<tr><td><b style="color:${s.color}">${s.nombre}</b></td><td>${s.n}</td><td>${retPct(s.h[2] || 0, s.n)}</td><td>${mitadTxt(s)}</td><td>${s.fin} <small>${retPct(s.fin, s.n)}</small></td><td>${s.ap} <small>${retPct(s.ap, s.n)}</small></td></tr>`).join('')
     }</tbody></table><p class="modal-sub" style="margin-top:8px;">${tot.n < 30 ? 'Todavía son pocas personas (' + tot.n + '): la curva puede cambiar mucho. Conviene esperar a tener más de 30 por versión antes de comparar versiones.' : ''}</p>`;
+    retPintarToques(series, paso);
     retPintarVideo(series);
     retPosMarca();
   }
