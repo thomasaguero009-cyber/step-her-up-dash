@@ -2724,6 +2724,7 @@
           <select id="metricasNombre">
             <option value="">Elegí tu nombre</option>
             <option value="Paula">Paula</option>
+            <option value="Camila">Camila</option>
           </select>
         </div>
 
@@ -6792,7 +6793,7 @@
     bloque.hidden = !hay;
     if(hay && sel.options.length <= 1){
       let nombres = ['Gianie'];
-      try { nombres = nombres.concat(SETTERS_FIJOS); } catch(e) {}
+      try { nombres = nombres.concat(CLOSERS_FIJOS); } catch(e) {}
       try { nombres = nombres.concat((filasRankingCache || []).map(f => f.closer).filter(c => c && c !== 'Sin asignar')); } catch(e) {}
       [...new Set(nombres.map(n => String(n).trim()).filter(Boolean))].forEach(n => {
         const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o);
@@ -7889,12 +7890,12 @@
     { valor: 'cierres', texto: 'Cierres', color: '#e9c46a' },
   ];
   // Los setters del equipo aparecen siempre (aunque todavía no hayan cargado nada).
-  const SETTERS_FIJOS = ['Paula'];
+  const SETTERS_FIJOS = ['Paula', 'Camila'];
   // Setters que ya no están en el equipo: no aparecen en tarjetas, gráficos ni ranking. Sus números
   // anteriores siguen en el Sheet y en los totales del mes; solo se ocultan como persona.
   const SETTERS_INACTIVOS = ['paola', 'mia', 'belen']; // 23-nov-2026 (Thomas): Mia y Belén salen de Métricas
   const esSetterInactivo = n => SETTERS_INACTIVOS.includes(String(n || '').trim().toLowerCase());
-  const COLORES_SETTER = { Paula: '#f0a8be', Mia: '#e9c46a', Belen: '#8fb8f0', Gianie: '#5fd39a' };
+  const COLORES_SETTER = { Paula: '#f0a8be', Camila: '#7fd1c2', Mia: '#e9c46a', Belen: '#8fb8f0', Gianie: '#5fd39a' };
   const COLORES_EXTRA = ['#5fd39a', '#d9b4ff', '#ffb08a'];
   const colorDeSetter = (nombre, i) => COLORES_SETTER[nombre] || COLORES_EXTRA[i % COLORES_EXTRA.length];
   const nombresSetters = () => [...new Set([...SETTERS_FIJOS, ...datosSetters.keys()])].filter(n => !esSetterInactivo(n));
