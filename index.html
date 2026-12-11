@@ -2071,6 +2071,7 @@
         <button type="button" class="quick-nav-btn" data-tab="closers">Closers</button>
         <button type="button" class="quick-nav-btn" data-tab="utm">Campañas (UTM)</button>
         <button type="button" class="quick-nav-btn" data-tab="email">Email</button>
+        <button type="button" class="quick-nav-btn" data-tab="funnel">Funnel completo</button>
       </div>
 
       <!-- Cluster único de "números de arriba" — antes eran 3 bloques
@@ -2595,6 +2596,12 @@
 
       <!-- Closers: sale de la pestaña "Ranking" del Sheet (Fecha | Closer | Monto),
            la misma que ya alimenta el Ranking de cash cobrado. -->
+      <!-- Funnel completo: del gasto al cobro y la entrega. Todo el código vive en funnel.js (se carga al abrir la pestaña). -->
+      <div class="tab-panel" data-tab-panel="funnel">
+        <div class="section-label" id="funnel">Funnel completo · del gasto al cobro y la entrega</div>
+        <div id="funnelRaiz"></div>
+      </div>
+
       <div class="tab-panel" data-tab-panel="closers">
         <div class="section-label" id="closers">Performance por closer</div>
         <div class="chart-panel">
@@ -3520,8 +3527,20 @@
       if(tab === 'general'){ renderEsencial(); renderEmbudo(); pintarCambiosMes(); }
       if(['leads','setters','closers','ventas','llamadas'].indexOf(tab) > -1) renderSemanas();
       if(tab === 'matematica') iniciarMiMatematica();
+      if(tab === 'funnel') abrirFunnel();
     });
   });
+  // Funnel completo: el código está aparte (funnel.js) y solo se baja al abrir la pestaña.
+  function abrirFunnel(){
+    const raiz = document.getElementById('funnelRaiz');
+    const montar = () => window.SHUFunnel.montar(raiz, { appsUrl: LECCIONES_WRITE_URL, workerUrl: WORKER_URL, clave: claveDePlataforma });
+    if(window.SHUFunnel) return montar();
+    const s = document.createElement('script');
+    s.src = 'funnel.js?v=20261211';
+    s.onload = montar;
+    s.onerror = () => { raiz.textContent = 'No se pudo cargar esta sección. Probá recargar la página.'; };
+    document.head.appendChild(s);
+  }
 
 
 
@@ -4069,6 +4088,7 @@
     ['Resumen', ['general']],
     ['Marketing', ['leads', 'ads', 'organico', 'utm', 'email']],
     ['Ventas', ['llamadas', 'setters', 'closers', 'ventas', 'matematica']],
+    ['Funnel', ['funnel']],
   ];
   function iniciarGruposDash(){
     const nav = document.getElementById('dashTabNav');
