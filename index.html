@@ -4257,13 +4257,17 @@
     const pedido = ++prevMesPedido;
     const { anio, mes } = mesElegidoAYyyyMm();
     const pa = mes === 0 ? anio - 1 : anio, pm = mes === 0 ? 11 : mes - 1;
+    // Al cambiar de mes se borra lo del mes anterior mientras se lee, para que no quede la comparación de otro mes.
+    Object.keys({ ghlLlamadas: 1, ghlAgendadas: 1, ghlShows: 1, ghlCierres: 1, ghlVentas: 1, ghlAov: 1 }).forEach(id => { const el = document.getElementById(id); const sub = el && el.parentElement.querySelector('.kpi-delta'); if(sub) sub.innerHTML = 'Mes pasado: …'; });
     let tot = null;
     try {
       const r = await fetch(WORKER_URL + '/leads-summary?start=' + inicioMesPR(pa, pm) + '&end=' + inicioMesPR(pa, pm + 1));
       const d = await r.json(); if(d && d.ok) tot = d.totales;
     } catch(e){}
+    // Si GHL no responde, igual se compara con lo que sí está en el Tracker (Ventas, Shows y Métricas).
+    if(!tot) tot = {};
     const [sh, cash, rv] = await Promise.all([leerShows(pa, pm), cashRealDelMes(pa, pm), resumenVentasMes(pa, pm)]);
-    if(pedido !== prevMesPedido || !tot) return;
+    if(pedido !== prevMesPedido) return;
     // Shows del mes pasado con la misma regla que los de este mes: desde noviembre 2026, las filas de la pestaña Shows (si tiene); antes, el mayor entre GHL y la pestaña.
     const shows = (cierresDesdeVentas(claveDeMes(pa, pm)) && sh && sh.length) ? sh.length : Math.max(tot.shows || 0, sh ? sh.length : 0);
     const cashPrev = cash == null ? (tot.ventas || 0) + (tot.ventasWebinar || 0) : cash;
@@ -10421,7 +10425,12 @@
     $('mmVal').innerHTML = dinero(v) + ' <small>de ' + dinero(meta) + '</small>';
     var hoy = new Date(), dias = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate(), resta = dias - hoy.getDate();
     var ritmo = v / Math.max(1, hoy.getDate()) * dias;
+    // Con un mes ya cerrado elegido arriba no hay días que queden ni ritmo: se muestra cómo terminó.
+    var MESES_AN = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    var lab = (($('dashMonthLabel') || {}).textContent || '').toLowerCase();
+    var esActual = !lab || (lab.indexOf(MESES_AN[hoy.getMonth()]) > -1 && lab.indexOf(String(hoy.getFullYear())) > -1);
     $('mmSub').textContent = v >= meta ? '¡Meta cumplida! Ya pasaron los ' + dinero(meta) + '.'
+      : !esActual ? 'Mes cerrado: terminó en ' + dinero(v) + ', el ' + Math.round(frac * 100) + '% de la meta.'
       : 'Faltan ' + dinero(meta - v) + ' y quedan ' + resta + ' días del mes. A este ritmo cerrarían alrededor de ' + dinero(ritmo) + '.';
   }
   setInterval(function () { vigilar(); anillo(); }, 2500);
