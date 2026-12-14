@@ -1047,6 +1047,7 @@
   [data-tipo="presentacion"]{ --ac:#dcc08f; }   /* champagne: presentaciones */
   [data-tipo="compartir"]{ --ac:#f0a8be; }      /* rosa: para compartir con las leads */
   [data-tipo="pago"]{ --ac:#5fd39a; }            /* verde: links de pago */
+  [data-tipo="guion"]{ --ac:#b9a6f2; }           /* lila: guiones del equipo */
   .rec-grupo{ display:flex; align-items:center; gap:10px; margin:38px 0 16px; font-family:Inter,sans-serif; font-size:12px; font-weight:600; letter-spacing:0.2em; text-transform:uppercase; color:var(--ac); }
   .rec-grupo:first-of-type{ margin-top:0; }
   .rec-grupo::after{ content:""; flex:1; height:1px; background:linear-gradient(90deg,var(--ac),transparent); opacity:0.35; }
@@ -3023,6 +3024,8 @@
   // Sin `url` = privado: se pide al servidor con la contraseña de la plataforma.
   const DOMINIO_PUBLICO = 'https://dash.stepherup.com';
   const RECURSOS = [
+    { grupo: 'Guiones', id: 'guion-setteo', etiqueta: 'Setters', titulo: 'Guion de setteo', tipo: 'guion', lectura: true,
+      desc: 'La llamada de setteo paso a paso: preguntas, con quién se agenda, confirmación y manejo de objeciones.' },
     { grupo: 'Presentaciones', id: 'low-ticket', etiqueta: 'Low Ticket', titulo: '$997',
       desc: 'Acceso a Skool con más de 100 videos, grupo de WhatsApp (comunidad) y llamadas grupales los lunes durante 6 meses.' },
     { grupo: 'Presentaciones', id: 'high-ticket', etiqueta: 'High Ticket', titulo: '$3,497',
@@ -3079,6 +3082,7 @@
 
   // Íconos de línea por tipo: presentación (pantalla) y material para compartir (link).
   const ICONO_REC = {
+    guion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></svg>',
     pago: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg>',
     presentacion: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
     compartir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
@@ -3155,7 +3159,7 @@
   }
   async function abrirRecurso(id){
     const r = RECURSOS.find(x => x.id === id);
-    if(r && !r.externo) entrarPantallaCompleta();
+    if(r && !r.externo && !r.lectura) entrarPantallaCompleta();
     const estado = document.getElementById('recEstado');
     const frame = document.getElementById('recFrame');
     // Link público: se abre directo (o en otra pestaña si es una página externa).
