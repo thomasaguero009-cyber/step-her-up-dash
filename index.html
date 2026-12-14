@@ -1617,6 +1617,12 @@
   .chart-tooltip.show{ opacity:1; transform:translateY(0); }
   .chart-tooltip .tt-day{ font-weight:700; margin-bottom:6px; }
   .chart-tooltip .tt-val{ color:var(--blush); font-weight:700; }
+  .sf-eje{ fill:var(--text-dim); font-size:11.5px; font-variant-numeric:lining-nums tabular-nums; }
+  .sf-monto{ fill:#f7e9ee; font-size:11.5px; font-weight:700; font-variant-numeric:lining-nums tabular-nums; }
+  .sf-grid{ stroke:rgba(255,255,255,0.08); stroke-width:1; }
+  .sf-guia{ stroke:rgba(240,168,190,0.45); stroke-width:1; stroke-dasharray:4 4; }
+  .sf-punto{ fill:#2a0a13; stroke:var(--blush); stroke-width:2.2; transition:r .15s ease; }
+  .sf-punto.on{ fill:var(--blush); }
   .chart-status{ font-size:12px; color:var(--text-dim); margin-top:10px; text-align:right; }
 
   @media(max-width:760px){
@@ -2191,6 +2197,15 @@
           </div>
           <div class="fact-bars" id="factBars"></div>
           <div class="chart-status" id="statusFact">Leyendo la pestaña Ventas…</div>
+        </div>
+
+        <div class="section-label" id="factSemanal" style="margin-top:36px;">Cash collected por semana</div>
+        <div class="chart-panel">
+          <div class="chart-wrap" id="semFactWrap">
+            <div id="semFactSvg" style="min-height:280px;"></div>
+            <div class="chart-tooltip" id="semFactTip"></div>
+          </div>
+          <div class="chart-status" id="semFactEstado">Leyendo los cobros…</div>
         </div>
       </div>
 
@@ -9161,6 +9176,7 @@
   function renderFacturacion(){
     const cont = document.getElementById('factBars');
     if(!cont) return;
+    semFactCargar();
     const dinero = n => '$' + Math.round(n).toLocaleString('es-AR');
     const cuenta = n => n >= 10000 ? '$' + (n / 1000).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + 'k' : dinero(n);
     const meses = facturacionPorMes();
@@ -9216,6 +9232,110 @@
         </div>`;
     }).join('');
   }
+
+  // ===== Cash collected por semana (septiembre 2026 → hoy; antes de septiembre la pestaña Ventas no tiene cobros): un punto por semana de lunes a domingo, con curva suave.
+  // Sale de la pestaña Ventas del Tracker (cash cobrado, cuotas incluidas), por la fecha de cada cobro.
+  const SEM_FACT_DESDE = new Date(2026, 8, 1);
+  let semFactDatos = null, semFactPidiendo = false, semFactT = 0, semFactAncho = 0;
+  const semFactDinero = n => '$' + Math.round(n).toLocaleString('es-AR');
+  const semFactCorto = n => n >= 1000 ? '$' + (n / 1000).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + 'k' : '$' + Math.round(n);
+  const semFactDia = d => d.getDate() + ' ' + MESES_ES[d.getMonth()].slice(0, 3).toLowerCase();
+  async function semFactCargar(){
+    if(semFactPidiendo || (semFactDatos && Date.now() - semFactT < 60000)) return;
+    semFactPidiendo = true;
+    const estado = document.getElementById('semFactEstado');
+    try {
+      const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+      const lunesDe = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+      const filas = [], fallo = [];
+      for(let y = SEM_FACT_DESDE.getFullYear(), m = SEM_FACT_DESDE.getMonth(); y < hoy.getFullYear() || (y === hoy.getFullYear() && m <= hoy.getMonth()); m++){
+        if(m > 11){ m = 0; y++; }
+        const v = await leerVentasMes(y, m);
+        if(!ventasMesCache[claveDeMes(y, m)]) fallo.push(MESES_ES[m]);
+        filas.push(...v);
+      }
+      const porDia = new Map();
+      filas.forEach(v => { const f = parseFechaSheet(v.fecha); if(f && f >= SEM_FACT_DESDE && f <= hoy) { const k = f.getTime(); porDia.set(k, (porDia.get(k) || 0) + (v.cash || 0)); } });
+      const semanas = [];
+      for(let lun = lunesDe(SEM_FACT_DESDE); lun <= hoy; lun = new Date(lun.getFullYear(), lun.getMonth(), lun.getDate() + 7)){
+        const dom = new Date(lun.getFullYear(), lun.getMonth(), lun.getDate() + 6);
+        const ini = lun < SEM_FACT_DESDE ? SEM_FACT_DESDE : lun;
+        let total = 0; porDia.forEach((c, t) => { if(t >= ini.getTime() && t <= dom.getTime()) total += c; });
+        semanas.push({ ini, fin: dom, total, parcial: lun < SEM_FACT_DESDE, enCurso: hoy <= dom });
+      }
+      semFactDatos = semanas;
+      if(!fallo.length) semFactT = Date.now(); else semFactT = 0;
+      estado.textContent = fallo.length ? 'No se pudo leer ' + fallo.join(' y ').toLowerCase() + ' de la pestaña Ventas: esas semanas pueden salir incompletas.' : 'Cada punto es una semana, de lunes a domingo · cash cobrado de la pestaña Ventas del Tracker';
+      semFactPintar();
+    } catch(e){
+      estado.textContent = 'No se pudo armar el gráfico: ' + (e && e.message ? e.message : 'error');
+    } finally { semFactPidiendo = false; }
+  }
+  function semFactPintar(){
+    const cont = document.getElementById('semFactSvg');
+    if(!cont || !semFactDatos || !semFactDatos.length) return;
+    const W = cont.clientWidth;
+    if(W < 50) return;   // pestaña oculta: se vuelve a pintar cuando se muestre (ResizeObserver)
+    const H = 280, ml = 52, mr = 22, mt = 22, mb = 34, iw = W - ml - mr, ih = H - mt - mb;
+    const sem = semFactDatos, n = sem.length;
+    const maxV = Math.max(1, ...sem.map(x => x.total));
+    const paso = (() => { const r = maxV / 4, p = Math.pow(10, Math.floor(Math.log10(r))); const f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; })();
+    const top = Math.ceil(maxV / paso) * paso;
+    const X = i => ml + (n === 1 ? iw / 2 : i * iw / (n - 1)), Y = v => mt + ih - v / top * ih;
+    const P = sem.map((x, i) => ({ x: X(i), y: Y(x.total) }));
+    // Curva suave que nunca baja del 0 ni se pasa de un punto (interpolación monótona).
+    const d = []; for(let i = 0; i < n - 1; i++) d.push((P[i + 1].y - P[i].y) / (P[i + 1].x - P[i].x));
+    const m = P.map((_, i) => i === 0 ? (d[0] || 0) : i === n - 1 ? d[n - 2] : (d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+    for(let i = 0; i < n - 1; i++){
+      if(d[i] === 0){ m[i] = m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], q = a * a + b * b;
+      if(q > 9){ const t = 3 / Math.sqrt(q); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    const tramo = i => { const dx = (P[i + 1].x - P[i].x) / 3; return ` C${(P[i].x + dx).toFixed(1)},${(P[i].y + m[i] * dx).toFixed(1)} ${(P[i + 1].x - dx).toFixed(1)},${(P[i + 1].y - m[i + 1] * dx).toFixed(1)} ${P[i + 1].x.toFixed(1)},${P[i + 1].y.toFixed(1)}`; };
+    let linea = `M${P[0].x.toFixed(1)},${P[0].y.toFixed(1)}`;
+    for(let i = 0; i < n - 1; i++) linea += tramo(i);
+    // La semana en curso todavía no terminó: su tramo va punteado para que no parezca una caída.
+    const enCurso = n > 1 && sem[n - 1].enCurso;
+    let lineaFija = `M${P[0].x.toFixed(1)},${P[0].y.toFixed(1)}`;
+    for(let i = 0; i < n - (enCurso ? 2 : 1); i++) lineaFija += tramo(i);
+    const lineaCurso = enCurso ? `M${P[n - 2].x.toFixed(1)},${P[n - 2].y.toFixed(1)}` + tramo(n - 2) : '';
+    const base = mt + ih, area = n > 1 ? `${linea} L${P[n - 1].x.toFixed(1)},${base} L${P[0].x.toFixed(1)},${base} Z` : '';
+    let rejilla = '';
+    for(let v = 0; v <= top + 1e-6; v += paso) rejilla += `<line class="sf-grid" x1="${ml}" x2="${W - mr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="sf-eje" x="${ml - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${semFactCorto(v)}</text>`;
+    const cada = Math.max(1, Math.ceil(n * 62 / iw));
+    const fechas = sem.map((x, i) => i % cada === 0 ? `<text class="sf-eje" x="${P[i].x.toFixed(1)}" y="${H - 10}" text-anchor="${i === 0 ? 'start' : 'middle'}">${semFactDia(x.ini)}</text>` : '').join('');
+    cont.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Cash collected por semana">
+      <defs><linearGradient id="sfRelleno" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0a8be" stop-opacity="0.35"/><stop offset="1" stop-color="#f0a8be" stop-opacity="0"/></linearGradient></defs>
+      ${rejilla}${fechas}
+      ${area ? `<path d="${area}" fill="url(#sfRelleno)"/>` : ''}
+      ${n > (enCurso ? 2 : 1) || !enCurso ? `<path d="${lineaFija}" fill="none" stroke="#f0a8be" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+      ${lineaCurso ? `<path d="${lineaCurso}" fill="none" stroke="#f0a8be" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2 7"/>` : ''}
+      <line class="sf-guia" id="sfGuia" x1="0" x2="0" y1="${mt}" y2="${base}" style="display:none"/>
+      ${P.map((p, i) => `<circle class="sf-punto" data-i="${i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5"/>`).join('')}
+      ${iw / Math.max(1, n - 1) >= 36 ? P.map((p, i) => sem[i].total > 0 ? `<text class="sf-monto" x="${p.x.toFixed(1)}" y="${(p.y - 11).toFixed(1)}" text-anchor="${i === 0 ? 'start' : 'middle'}">${semFactCorto(sem[i].total)}</text>` : '').join('') : ''}
+    </svg>`;
+    const svg = cont.firstChild, tip = document.getElementById('semFactTip'), guia = svg.querySelector('#sfGuia'), puntos = [...svg.querySelectorAll('.sf-punto')];
+    const apagar = () => { guia.style.display = 'none'; tip.classList.remove('show'); puntos.forEach(c => { c.classList.remove('on'); c.setAttribute('r', 4.5); }); };
+    const mover = ev => {
+      const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+      let k = 0; P.forEach((p, i) => { if(Math.abs(p.x - px) < Math.abs(P[k].x - px)) k = i; });
+      puntos.forEach((c, i) => { c.classList.toggle('on', i === k); c.setAttribute('r', i === k ? 7 : 4.5); });
+      guia.setAttribute('x1', P[k].x); guia.setAttribute('x2', P[k].x); guia.style.display = '';
+      const w = sem[k], e = escapeHtml;
+      const rango = w.ini.getMonth() === w.fin.getMonth() ? `${w.ini.getDate()} al ${semFactDia(w.fin)}` : `${semFactDia(w.ini)} al ${semFactDia(w.fin)}`;
+      tip.innerHTML = `<div class="tt-day">Semana del ${e(rango)}</div><div class="tt-val">${semFactDinero(w.total)} cobrados</div>${w.parcial ? '<div style="color:var(--text-dim);margin-top:4px;">Desde el 1 de septiembre</div>' : ''}${w.enCurso ? '<div style="color:var(--text-dim);margin-top:4px;">Semana en curso</div>' : ''}`;
+      tip.classList.add('show');
+      const ancho = tip.offsetWidth, alto = tip.offsetHeight;
+      let left = P[k].x + 16; if(left + ancho > W) left = P[k].x - ancho - 16;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = Math.max(0, Math.min(P[k].y - alto / 2, H - alto - 4)) + 'px';
+    };
+    svg.addEventListener('pointermove', mover); svg.addEventListener('pointerdown', mover); svg.addEventListener('pointerleave', apagar);
+  }
+  (function(){
+    const w = document.getElementById('semFactWrap');
+    if(w && window.ResizeObserver) new ResizeObserver(() => { const a = w.clientWidth; if(a !== semFactAncho){ semFactAncho = a; semFactPintar(); } }).observe(w);
+  })();
 
   function renderFunnelChart(){
     if(funnelPorDiaDatos){
