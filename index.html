@@ -2742,6 +2742,10 @@
         </div>
 
         <div class="metricas-grid" id="metricasCamposSetter" hidden>
+          <div class="metricas-field" id="metricasLlamadasCampo" hidden>
+            <label for="metricasLlamadas">Cantidad de llamadas</label>
+            <input type="number" min="0" inputmode="numeric" id="metricasLlamadas" placeholder="0" data-stepper>
+          </div>
           <div class="metricas-field">
             <label for="metricasAgendadas">Agendadas</label>
             <input type="number" min="0" inputmode="numeric" id="metricasAgendadas" placeholder="0" data-stepper>
@@ -4168,7 +4172,7 @@
       fila('Shows', k => sumaDe(T(k), 'shows'), num, etqs) +
       fila('Cierres', k => sumaDe(T(k), 'cierres'), num, etqs) +
       fila('Cash cobrado', k => sumaDe(R(k), 'monto'), dinero, etqs);
-    document.getElementById('esencialNota').textContent = 'Leads: GHL. Llamadas: salen solas del registro de Zoom (salientes). Agendadas, shows y cierres: lo que cargan las setters en Métricas. Cash: pestaña Ranking del Tracker. Debajo de cada número, el período anterior completo para comparar.' + (cortado ? ' Ojo: hay más contactos de los que se pudieron leer.' : '');
+    document.getElementById('esencialNota').textContent = 'Leads: GHL. Llamadas: salen solas del registro de Zoom (salientes); las de Camila las carga ella en Métricas. Agendadas, shows y cierres: lo que cargan las setters en Métricas. Cash: pestaña Ranking del Tracker. Debajo de cada número, el período anterior completo para comparar.' + (cortado ? ' Ojo: hay más contactos de los que se pudieron leer.' : '');
   }
 
 
@@ -6765,7 +6769,8 @@
   // dashboard igual que si lo hubiera cargado alguien a mano ahí. =====
   const METRICAS_NOMBRE_KEY = 'shu_metricas_nombre';
   const METRICAS_ROL_KEY = 'shu_metricas_rol';
-  const METRICAS_CAMPOS_SETTER = ['metricasAgendadas', 'metricasNoCalifica', 'metricasNoAtendieron', 'metricasInfoWhatsapp', 'metricasCortaron', 'metricasLlamarTarde', 'metricasShows', 'metricasCierres', 'metricasVentas'];
+  const METRICAS_SIN_ZOOM = ['Camila']; // llaman desde su número: cargan sus llamadas a mano (el resto sale de Zoom; la misma lista está en el Worker)
+  const METRICAS_CAMPOS_SETTER = ['metricasLlamadas', 'metricasAgendadas', 'metricasNoCalifica', 'metricasNoAtendieron', 'metricasInfoWhatsapp', 'metricasCortaron', 'metricasLlamarTarde', 'metricasShows', 'metricasCierres', 'metricasVentas'];
   const METRICAS_CAMPOS_CLOSER = ['metricasCAgendas', 'metricasCShows', 'metricasCNoShows', 'metricasCCash', 'metricasCCierres'];
   let metricasRol = '';
 
@@ -6783,6 +6788,9 @@
     document.getElementById('metricasPasoRol').hidden = !nombre;
     document.querySelectorAll('.metricas-rol').forEach(b => b.classList.toggle('active', b.dataset.rol === metricasRol));
     document.getElementById('metricasCamposSetter').hidden = !(nombre && metricasRol === 'setter');
+    const sinZoom = METRICAS_SIN_ZOOM.includes(nombre);
+    document.getElementById('metricasLlamadasCampo').hidden = !sinZoom;
+    if(!sinZoom) document.getElementById('metricasLlamadas').value = '';
     document.getElementById('metricasCamposCloser').hidden = !(nombre && metricasRol === 'closer');
     document.getElementById('metricasGuardarBtn').hidden = !(nombre && metricasRol);
   }
@@ -6865,7 +6873,7 @@
   // ===== Autoguardado: el contador se copia al Worker mientras se cuenta; a la 1:30 PM y a las 8:30 PM (hora de PR)
   // lo que no se envió con el botón se guarda solo en el Tracker y se publica en #setters. =====
   const METRICAS_MAPA = {
-    setter: { metricasAgendadas: 'agendadas', metricasNoCalifica: 'noCalifica', metricasNoAtendieron: 'noAtendieron', metricasInfoWhatsapp: 'infoWhatsapp', metricasCortaron: 'cortaron', metricasLlamarTarde: 'llamarMasTarde', metricasShows: 'shows', metricasCierres: 'cierres', metricasVentas: 'ventas' },
+    setter: { metricasLlamadas: 'llamadas', metricasAgendadas: 'agendadas', metricasNoCalifica: 'noCalifica', metricasNoAtendieron: 'noAtendieron', metricasInfoWhatsapp: 'infoWhatsapp', metricasCortaron: 'cortaron', metricasLlamarTarde: 'llamarMasTarde', metricasShows: 'shows', metricasCierres: 'cierres', metricasVentas: 'ventas' },
     closer: { metricasCAgendas: 'agendas', metricasCShows: 'shows', metricasCNoShows: 'noShows', metricasCCash: 'ventas', metricasCCierres: 'cierres' },
   };
   function inicioBorradorMetricas(){
@@ -7043,7 +7051,7 @@
       if(hayNuevo){
         await escribirLecciones(metricasRol === 'closer'
           ? { action: 'addMetricas', rol: 'closer', closer: nombre, fecha, agendas: dif.agendas, shows: dif.shows, noShows: dif.noShows, ventas: dif.ventas, cierres: dif.cierres }
-          : { action: 'addMetricas', rol: 'setter', setter: nombre, fecha, agendadas: dif.agendadas, noCalifica: dif.noCalifica, noAtendieron: dif.noAtendieron, infoWhatsapp: dif.infoWhatsapp, cortaron: dif.cortaron, llamarMasTarde: dif.llamarMasTarde, shows: dif.shows, cierres: dif.cierres, ventas: dif.ventas });
+          : { action: 'addMetricas', rol: 'setter', setter: nombre, fecha, llamadas: dif.llamadas, agendadas: dif.agendadas, noCalifica: dif.noCalifica, noAtendieron: dif.noAtendieron, infoWhatsapp: dif.infoWhatsapp, cortaron: dif.cortaron, llamarMasTarde: dif.llamarMasTarde, shows: dif.shows, cierres: dif.cierres, ventas: dif.ventas });
         if(closerCerro && dif.cierres > 0){
           try {
             await escribirLecciones({ action: 'addMetricas', rol: 'closer', closer: closerCerro, fecha, agendas: 0, shows: 0, noShows: 0, ventas: dif.ventas, cierres: dif.cierres });
@@ -10509,7 +10517,7 @@
     { id: 'goOnboardingBtn', t: 'Onboarding', d: 'Tu primer paso. Acá están las lecciones en video para aprender cómo trabajamos y empezar con el pie derecho. Míralas en orden.' },
     { id: 'goDashboardBtn', t: 'Dashboard', d: 'El resumen del mes del equipo: cuántas llamadas se hicieron, cuántas agendas, cuántas personas llegaron a la llamada, cuántas ventas y cuánto dinero entró. Arriba eliges qué mirar: leads, ventas, llamadas, setters, closers y más.' },
     { id: 'goRankingBtn', t: 'Ranking', d: 'Cuánto dinero lleva el equipo en el mes y en el día, y quién va primera entre los closers y entre las setters.' },
-    { id: 'goMetricasBtn', t: 'Métricas', d: 'Acá cargas tus números del día: cuántas agendaste, a cuántas no les entró la llamada y demás. Las llamadas salen solas de Zoom, no hace falta contarlas.' },
+    { id: 'goMetricasBtn', t: 'Métricas', d: 'Acá cargas tus números del día: cuántas agendaste, a cuántas no les entró la llamada y demás. Las llamadas salen solas de Zoom; solo las carga quien llama desde su número (Camila).' },
     { id: 'goRecursosBtn', t: 'Recursos', d: 'Las presentaciones y los materiales que usa el equipo, para tenerlos siempre a mano.' },
     { id: 'goEntregaBtn', t: 'Fulfillment', d: 'Cada alumna y en qué paso va de su programa: entrega, sesiones con la psicóloga y fecha de vencimiento.' },
     { id: 'goSaleAuditBtn', t: 'Sales Audit', d: 'Revisión de las llamadas de venta: cómo le fue a cada closer, qué hizo bien y qué puede mejorar.' },
