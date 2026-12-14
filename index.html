@@ -3656,8 +3656,10 @@
     const out = [];
     await Promise.all(meses.map(async ([y, m]) => {
       const [v, sh] = await Promise.all([leerVentasMes(y, m), leerShows(y, m)]);
-      (v || []).forEach(x => { const f = parseFechaSheet(x.fecha); if(f) out.push({ fecha: f, closer: x.closer || 'Sin asignar', monto: x.cash || 0, agendas: 0, shows: 0, noShows: 0, cierres: 0 }); });
-      (sh || []).forEach(x => { const f = parseFechaSheet(x.fecha); if(f) out.push({ fecha: f, closer: x.cerro || 'Sin asignar', monto: 0, agendas: 0, shows: 1, noShows: 0, cierres: x.resultado === 'Cierre' ? 1 : 0 }); });
+      // Cierres: desde noviembre 2026, las ventas nuevas de la pestaña Ventas (igual que la tarjeta Cierres); antes, el resultado "Cierre" de la pestaña Shows.
+      const deVentas = cierresDesdeVentas(claveDeMes(y, m));
+      (v || []).forEach(x => { const f = parseFechaSheet(x.fecha); if(f) out.push({ fecha: f, closer: x.closer || 'Sin asignar', monto: x.cash || 0, agendas: 0, shows: 0, noShows: 0, cierres: deVentas && cuentaComoCierre(x) ? 1 : 0 }); });
+      (sh || []).forEach(x => { const f = parseFechaSheet(x.fecha); if(f) out.push({ fecha: f, closer: x.cerro || 'Sin asignar', monto: 0, agendas: 0, shows: 1, noShows: 0, cierres: !deVentas && x.resultado === 'Cierre' ? 1 : 0 }); });
     }));
     return out;
   }
@@ -4262,7 +4264,8 @@
     } catch(e){}
     const [sh, cash, rv] = await Promise.all([leerShows(pa, pm), cashRealDelMes(pa, pm), resumenVentasMes(pa, pm)]);
     if(pedido !== prevMesPedido || !tot) return;
-    const shows = Math.max(tot.shows || 0, sh ? sh.length : 0);
+    // Shows del mes pasado con la misma regla que los de este mes: desde noviembre 2026, las filas de la pestaña Shows (si tiene); antes, el mayor entre GHL y la pestaña.
+    const shows = (cierresDesdeVentas(claveDeMes(pa, pm)) && sh && sh.length) ? sh.length : Math.max(tot.shows || 0, sh ? sh.length : 0);
     const cashPrev = cash == null ? (tot.ventas || 0) + (tot.ventasWebinar || 0) : cash;
     // Mismas fuentes que las tarjetas de este mes: llamadas y agendadas de Métricas (Tracker) si ese mes tiene filas,
     // Cierres y AOV: mismo criterio que usan las tarjetas de ese mes (Ventas desde noviembre 2026; antes, llamadas + webinar).
@@ -4319,6 +4322,9 @@
       ventas.filter(cuentaComoCierre).forEach(v => { g[grupoCash(v.source)].c++; });
     }
     const sel = embudoFuente === 'todas' ? Object.values(g).reduce((t, x) => ({ l: t.l + x.l, a: t.a + x.a, s: t.s + x.s, c: t.c + x.c, $: t.$ + x.$ }), { l: 0, a: 0, s: 0, c: 0, $: 0 }) : g[embudoFuente];
+    // En "Todas", agendadas y shows son los mismos de las tarjetas (Métricas y pestaña Shows). Por fuente salen de GHL por UTM, que no tiene ese corte en el Tracker.
+    const totMes = (ghlTotales && ghlTotales.mesClave === claveDeMes(anio, mes)) ? ghlTotales : null;
+    if(embudoFuente === 'todas' && totMes){ sel.a = totMes.agendadas || 0; sel.s = totMes.shows || 0; }
     const etapas = [['Leads', sel.l], ['Agendadas', sel.a], ['Shows', sel.s], ['Cierres', sel.c]];
     const max = Math.max(1, ...etapas.map(e => e[1]));
     const n = v => Math.round(v).toLocaleString('es-AR');
@@ -4327,7 +4333,8 @@
     const sinAtribuir = g.sin.$, totalLeads = Object.values(g).reduce((t, x) => t + x.l, 0);
     cont.innerHTML =
       '<div class="chart-chips">' + EMB_GRUPOS.map(x => '<button type="button" class="chart-chip' + (x[0] === embudoFuente ? ' active' : '') + '" data-emb="' + x[0] + '">' + x[1] + '</button>').join('') + '</div>' +
-      filas + '<div class="emb-fila"><span>Cash cobrado</span><div></div><span class="emb-num"><b>$' + n(sel.$) + '</b></span></div>' ;
+      filas + '<div class="emb-fila"><span>Cash cobrado</span><div></div><span class="emb-num"><b>$' + n(sel.$) + '</b></span></div>' +
+      (embudoFuente !== 'todas' ? '<div class="chart-status" style="margin:6px 0 0;">Agendadas y shows por fuente salen de GHL (por UTM): pueden no sumar lo mismo que "Todas", que usa el Tracker.</div>' : '');
     cont.querySelectorAll('[data-emb]').forEach(b => b.addEventListener('click', () => { embudoFuente = b.dataset.emb; renderEmbudo(); }));
   }
   (function(){
@@ -4459,7 +4466,7 @@
     el = cuerpo('ventas');
     if(el){
       const cash = sumaDe(R, 'monto'), cash0 = sumaDe(R0, 'monto'), pagos = R.filter(r => r.monto > 0).length;
-      el.innerHTML = '<div class="sem-kpis">' + kpiSem('Cash cobrado', dinero(cash), delta(cash, cash0)) + kpiSem('Pagos registrados', pagos, '') + kpiSem('Ticket promedio', pagos ? dinero(cash / pagos) : '–', '') + kpiSem('Cierres (pestaña Shows)', sumaDe(R, 'cierres'), '') + '</div>' +
+      el.innerHTML = '<div class="sem-kpis">' + kpiSem('Cash cobrado', dinero(cash), delta(cash, cash0)) + kpiSem('Pagos registrados', pagos, '') + kpiSem('Ticket promedio', pagos ? dinero(cash / pagos) : '–', '') + kpiSem('Cierres (ventas nuevas)', sumaDe(R, 'cierres'), '') + '</div>' +
         '<div class="chart-status" style="margin-bottom:0;">Cash cobrado = cada cobro de la pestaña Ventas del Tracker (incluye cuotas), la misma fuente de la Vista General y de la meta del mes.</div>';
     }
 
@@ -7329,6 +7336,8 @@
   // Llamadas por día ('AAAA-MM-DD' -> total) según el Tracker (salientes de Zoom). Suma TODAS las filas de cada fecha.
   // Se guarda aparte de la caché para que el gráfico no quede en cero mientras se vuelve a leer el Sheet.
   let llamadasTrackerDia = new Map();
+  // Agendadas por día ('AAAA-MM-DD' -> total) según lo que cargan las setters en Métricas: la misma fuente de la tarjeta Agendadas.
+  let agendadasTrackerDia = new Map();
   async function obtenerFilasTracker(){
     if(filasTrackerCache) return filasTrackerCache;
     try {
@@ -7382,12 +7391,14 @@
       }
       filasTrackerCache = datos;
       if(datos.length){
-        const porDia = new Map();
+        const porDia = new Map(), agDia = new Map();
         datos.forEach(f => {
           const k = f.fecha.getFullYear() + '-' + String(f.fecha.getMonth() + 1).padStart(2, '0') + '-' + String(f.fecha.getDate()).padStart(2, '0');
           porDia.set(k, (porDia.get(k) || 0) + (f.llamadas || 0));
+          agDia.set(k, (agDia.get(k) || 0) + (f.agendadas || 0));
         });
         llamadasTrackerDia = porDia;
+        agendadasTrackerDia = agDia;
       }
     } catch(e){
       console.warn('No se pudo leer el Google Sheet del tracker:', e);
@@ -8104,7 +8115,9 @@
       const cash = (vt.length || equipo.ventas.length) ? vt.reduce((a, x) => a + x.cash, 0) : suma(s.cash);
       const sh = showsDePersona('cerro', nombre);
       // Cierres de una closer = ventas que cerró según la pestaña Ventas (incluye las del webinar); si no hay, la pestaña Shows o Métricas.
-      return { nombre, cash, agendas: suma(s.agendas), shows: sh ? sh.shows : suma(s.shows), noShows: suma(s.noShows), cierres: vt.length ? vt.length : (sh ? sh.cierres : suma(s.cierres)) };
+      // Desde noviembre 2026 solo cuentan las ventas nuevas (sin cuotas, talleres ni upgrades), igual que la tarjeta Cierres.
+      const vtCierre = cierresDesdeVentas(claveDeMes(ctxMes.anio, ctxMes.mes)) ? vt.filter(cuentaComoCierre) : vt;
+      return { nombre, cash, agendas: suma(s.agendas), shows: sh ? sh.shows : suma(s.shows), noShows: suma(s.noShows), cierres: equipo.ventas.length ? vtCierre.length : (sh ? sh.cierres : suma(s.cierres)) };
     }).sort((a, b) => b.cash - a.cash);
     const colores = Object.fromEntries(filas.map((f, i) => [f.nombre, colorDeSetter(f.nombre, i)]));
     const totalCash = filas.reduce((a, f) => a + f.cash, 0);
@@ -8165,6 +8178,21 @@
         if(d >= 1 && d <= dias){ cash[d - 1] += x.cash || 0; cobros[d - 1]++; }
       });
       out[campo] = cash; if(!esSetter) out.cobros = cobros;
+      // Cierres de una closer desde noviembre 2026: sus ventas nuevas de la pestaña Ventas (lo mismo que la tarjeta Cierres), no lo que anotó en Ranking.
+      if(!esSetter && cierresDesdeVentas(claveDeMes(anio, mes))){
+        const ci = new Array(dias).fill(0);
+        ventas.forEach(x => { if(!mismaPersona(x.closer, n) || !cuentaComoCierre(x)) return; const d = parseInt(String(x.fecha).slice(0, 2), 10); if(d >= 1 && d <= dias) ci[d - 1]++; });
+        out.cierres = ci;
+      }
+    }
+    // Shows de una closer desde noviembre 2026: las filas de la pestaña Shows donde ella cerró la llamada.
+    if(!esSetter && cierresDesdeVentas(claveDeMes(anio, mes))){
+      const shs = await leerShows(anio, mes);
+      if(shs && shs.length){
+        const sh = new Array(dias).fill(0);
+        shs.forEach(x => { if(!mismaPersona(x.cerro, n)) return; const f = parseFechaSheet(x.fecha); if(f && f.getMonth() === mes && f.getFullYear() === anio) sh[f.getDate() - 1]++; });
+        out.shows = sh;
+      }
     }
     return out;
   }
@@ -8679,6 +8707,7 @@
   // Shows y Cierres de los KPI son el mayor entre GHL y lo cargado en esa pestaña. =====
   const showsCache = {};
   let showsTabActual = null; // { anio, mes, filas } de la pestaña Shows del mes mostrado
+  const showsPorMesDia = {}; // 'AAAA-MM' -> Map('AAAA-MM-DD' -> shows de la pestaña Shows)
   async function leerShows(anio, mes0){
     const m = anio + '-' + String(mes0 + 1).padStart(2, '0');
     const c = showsCache[m];
@@ -8687,6 +8716,7 @@
       const data = JSON.parse(await fetchTextConTimeout(LECCIONES_WRITE_URL + '?action=showsDesglose&mes=' + m, 20000));
       if(data.status !== 'ok' || !data.hoja) throw new Error(data.message || 'sin pestaña');
       showsCache[m] = { t: Date.now(), d: data.shows || [] };
+      { const porDia = new Map(); (data.shows || []).forEach(x => { const f = parseFechaSheet(x.fecha); if(!f) return; const k = claveDeMes(f.getFullYear(), f.getMonth()) + '-' + String(f.getDate()).padStart(2, '0'); porDia.set(k, (porDia.get(k) || 0) + 1); }); showsPorMesDia[m] = porDia; }
       return showsCache[m].d;
     } catch(e){
       const st = document.getElementById('statusShows');
@@ -8880,6 +8910,8 @@
       fijarValorNumero('mateConversion', cierresTasa == null ? '–' : pctGhl(cierresTasa, data.totales.shows));
       ghlTotales = data.totales;
       ghlTotales.cierresTasa = cierresTasa;
+      ghlTotales.mesClave = claveDeMes(anio, mes);
+      try { renderEmbudo(); } catch(e){}
       pintarRevenueShow();
       utmResumen = data.utm || null;
       renderCampanas();
@@ -9031,6 +9063,10 @@
     if(!out.sinLlamadas){
       const { anio, mes } = mesElegidoAYyyyMm();
       for(let d = 0; d < dias; d++) out.llamadas[d] = llamadasTrackerDia.get(`${anio}-${String(mes + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`) || 0;
+      // Agendadas: si el mes tiene filas en Métricas, las de las setters (misma fuente que la tarjeta Agendadas); si no, las de GHL.
+      const pref = `${anio}-${String(mes + 1).padStart(2, '0')}-`;
+      if([...agendadasTrackerDia.keys()].some(k => k.startsWith(pref)))
+        for(let d = 0; d < dias; d++) out.agendadas[d] = agendadasTrackerDia.get(pref + String(d + 1).padStart(2, '0')) || 0;
     }
     // Shows y cierres de la pestaña "Shows" del Tracker (GHL no los ve si el equipo no mueve la etapa): por día, el mayor entre ambos.
     if(showsTabActual && showsTabActual.anio === ctxMes.anio && showsTabActual.mes === ctxMes.mes){
@@ -9044,7 +9080,9 @@
         sh[d]++;
         if(r.resultado === 'Cierre') ci[d]++;
       });
-      for(let d = 0; d < dias; d++){ out.shows[d] = Math.max(out.shows[d], sh[d]); out.cierres[d] = Math.max(out.cierres[d], ci[d]); }
+      // Desde noviembre 2026, si la pestaña Shows tiene filas del mes, los shows son esas filas (igual que la tarjeta Shows); antes, el mayor entre GHL y la pestaña.
+      const soloPestana = cierresDesdeVentas(claveDeMes(ctxMes.anio, ctxMes.mes)) && showsTabActual.filas.length > 0;
+      for(let d = 0; d < dias; d++){ out.shows[d] = soloPestana ? sh[d] : Math.max(out.shows[d], sh[d]); out.cierres[d] = Math.max(out.cierres[d], ci[d]); }
     }
     // Cierres sin filtro (desde noviembre 2026): ventas nuevas de la pestaña Ventas, por la fecha del cobro. Con un pipeline elegido queda lo de GHL (Ventas no trae el pipeline).
     if(filtro === 'Todas' && cierresDesdeVentas(claveDeMes(mesElegidoAYyyyMm().anio, mesElegidoAYyyyMm().mes))){
@@ -9142,7 +9180,8 @@
       vs.textContent = '–';
     }
     fijarValorNumero('factCierres', actual.cierres == null ? '–' : actual.cierres.toLocaleString('es-AR'));
-    const conVentas = meses.filter(m => m.ventas > 0);
+    // El promedio usa solo meses cerrados: el mes en curso va por la mitad y lo tiraba para abajo.
+    const conVentas = meses.filter(m => m.ventas > 0 && !(enCurso && m === actual));
     fijarValorNumero('factPromedio', conVentas.length ? dinero(conVentas.reduce((a, m) => a + m.ventas, 0) / conVentas.length) : '–');
 
     const max = Math.max(1, ...meses.map(m => m.ventas || 0), proy);
@@ -9371,6 +9410,15 @@
       mapa.set(`${anio}-${String(mes + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`, { leads: sf.leads[d], llamadas: sf.llamadas[d], agendadas: sf.agendadas[d], shows: sf.shows[d], cierres: sf.cierres[d] });
     }
     llamadasTrackerDia.forEach((n, k) => { const o = mapa.get(k) || vacio(); o.llamadas = n; mapa.set(k, o); }); // llamadas: Tracker (Zoom)
+    // Agendadas y shows de otros meses: las mismas fuentes que las tarjetas (Métricas y pestaña Shows), para que la comparación con el mes anterior cuadre.
+    const mesesConAg = new Set([...agendadasTrackerDia.keys()].map(k => k.slice(0, 7)));
+    mapa.forEach((o, k) => { if(mesesConAg.has(k.slice(0, 7)) && !k.startsWith(claveDeMes(anio, mes))) o.agendadas = 0; });
+    agendadasTrackerDia.forEach((n, k) => { if(k.startsWith(claveDeMes(anio, mes))) return; const o = mapa.get(k) || vacio(); o.agendadas = n; mapa.set(k, o); });
+    Object.entries(showsPorMesDia).forEach(([mk, porDia]) => {
+      if(mk === claveDeMes(anio, mes) || !cierresDesdeVentas(mk) || !porDia.size) return;
+      mapa.forEach((o, k) => { if(k.startsWith(mk + '-')) o.shows = 0; });
+      porDia.forEach((n, k) => { const o = mapa.get(k) || vacio(); o.shows = n; mapa.set(k, o); });
+    });
     ventasNuevasDia.forEach((n, k) => { if(!cierresDesdeVentas(k)) return; const o = mapa.get(k) || vacio(); o.cierres = n; mapa.set(k, o); }); // cierres: pestaña Ventas
     return mapa;
   }
@@ -9378,6 +9426,7 @@
     const k = y + '-' + String(m + 1).padStart(2, '0'), act = mesElegidoAYyyyMm();
     if(leadsExtra[k] !== undefined || (y === act.anio && m === act.mes)) return;
     leadsExtra[k] = null;
+    leerShows(y, m).then(() => renderLeadsV2()).catch(() => {});
     try {
       const res = await fetch(`${WORKER_URL}/leads-por-dia?start=${new Date(y, m, 1).getTime()}&end=${new Date(y, m + 1, 1).getTime()}`);
       const data = await res.json();
