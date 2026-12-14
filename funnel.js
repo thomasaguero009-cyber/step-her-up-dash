@@ -152,7 +152,10 @@
       r.agendas = hayGhl ? leads.filter(esAgenda).length : null;
       const cierres = f.ghl.ops.filter((o) => PIPE_VENTAS.indexOf(o.p) > -1 && esCierre(o) && enRango(o.ce));
       r.cierresGhl = hayGhl ? cierres.length : null;
-      r.contratoGhl = hayGhl ? suma(cierres, (o) => o.v) : null;
+      // Una sola oportunidad por persona (la de mayor valor): GHL a veces tiene la misma clienta en dos pipelines (ej.: Vilmaris, webinar y ClickFunnels, dic 2026).
+      const porPersona = new Map();
+      cierres.forEach((o) => { const k = o.nn || o; if (!porPersona.has(k) || (o.v || 0) > (porPersona.get(k).v || 0)) porPersona.set(k, o); });
+      r.contratoGhl = hayGhl ? suma([...porPersona.values()], (o) => o.v) : null;
     } else {
       ['visitas', 'registros', 'leads', 'leadsCF', 'leadsDM', 'contactados', 'agendas', 'cierresGhl', 'contratoGhl'].forEach((k) => { r[k] = null; });
     }
@@ -161,7 +164,15 @@
     r.cierresShows = shows ? shows.filter((x) => /^cierre/i.test(x.resultado)).length : null;
     const ventas = d.ventas && d.ventas.filter((x) => enRango(x.fecha));
     r.cobrado = ventas ? suma(ventas, (x) => x.cash) : null;
-    r.cobradoAds = ventas ? suma(ventas.filter((x) => /ads/i.test(x.source)), (x) => x.cash) : null;
+    // ROAS de anuncios: solo los cobros con fuente Ads desde el primer día con gasto del período. Lo cobrado antes viene de anuncios anteriores.
+    const conGasto = ads ? ads.filter((x) => x.gasto > 0).map((x) => x.fecha).sort() : [];
+    const desde = conGasto.length ? conGasto[0] : null;
+    const deAds = ventas ? ventas.filter((x) => /ads/i.test(x.source)) : null;
+    r.cobradoAds = deAds ? suma(deAds.filter((x) => !desde || x.fecha >= desde), (x) => x.cash) : null;
+    r.cobradoAdsAntes = deAds && desde ? suma(deAds.filter((x) => x.fecha < desde), (x) => x.cash) : 0;
+    r.primerGasto = desde;
+    // Cierres = ventas nuevas de la pestaña Ventas: sin cuotas, talleres ni upgrades (mismo criterio que la tarjeta Cierres del Resumen).
+    r.cierresVentas = ventas ? ventas.filter((x) => !/cuota|upgrade/i.test(x.pago || '') && !/taller/i.test(x.producto || '')).length : null;
     r.cobros = ventas ? ventas.length : null;
     const tr = d.tracker && d.tracker.filter((x) => enRango(x.fecha));
     r.agendasTracker = tr ? suma(tr, (x) => x.agendas) : null;
@@ -202,14 +213,14 @@
       ['Agendas', nf(r.agendas), pct(r.agendas, r.leads, ' de los leads'), costo(r.agendas), 'GHL, etapa actual de esos leads'],
       ['Confirmadas', sinDato('No hay ningún lugar donde se registre si la cita se confirmó'), '—', '—', 'No se registra'],
       ['Shows', nf(r.shows), pct(r.shows, r.agendas, ' de las agendas'), costo(r.shows), 'Pestaña Shows'],
-      ['Cierres', nf(r.cierresGhl), pct(r.cierresGhl, r.shows, ' de los shows'), costo(r.cierresGhl), 'GHL (etapa Closed o ganada)'],
+      ['Cierres', nf(r.cierresVentas), pct(r.cierresVentas, r.shows, ' de los shows'), costo(r.cierresVentas), 'Pestaña Ventas (ventas nuevas, sin cuotas, talleres ni upgrades)'],
       ['Cobrado', usd(r.cobrado), '—', '—', 'Pestaña Ventas'],
     ];
     return avisoFoto() +
       '<div class="fn-cards">' +
       tarjeta('ROAS cobrado', veces(r.cobrado, r.gasto), 'Todo lo cobrado ÷ gasto') +
-      tarjeta('ROAS cobrado solo de anuncios', veces(r.cobradoAds, r.gasto), usd(r.cobradoAds) + ' con fuente “Ads” en Ventas') +
-      tarjeta('ROAS de contrato', veces(r.contratoGhl, r.gasto), usd(r.contratoGhl) + ' en contratos cerrados según GHL') +
+      tarjeta('ROAS cobrado solo de anuncios', veces(r.cobradoAds, r.gasto), usd(r.cobradoAds) + ' con fuente “Ads” en Ventas' + (r.cobradoAdsAntes ? ' · no cuenta ' + usd(r.cobradoAdsAntes) + ' cobrados antes del ' + corta(r.primerGasto) + ', el primer día con gasto' : '')) +
+      tarjeta('ROAS de contrato', veces(r.contratoGhl, r.gasto), usd(r.contratoGhl) + ' en contratos cerrados según GHL (una por persona)') +
       '</div>' +
       tabla(['Etapa', 'Cantidad', 'Paso desde antes', 'Costo por cada una', 'Fuente'], filas) +
       nota('Leads, contactados y agendas siguen a las personas que entraron en el período. Shows, cierres y cobrado son lo que pasó en el período, aunque la persona haya entrado antes. Como la foto de GHL solo guarda la etapa actual, contactados y agendas pueden estar contados de menos.') +
@@ -419,7 +430,7 @@
   // ---------- 9. Control de datos ----------
   function vControl() {
     const d = datos, r = periodo();
-    const sh = d.ventas ? d.ventas.filter((x) => enRango(x.fecha) && !/cuota/i.test(x.pago)) : null;
+    const sh = d.ventas ? d.ventas.filter((x) => enRango(x.fecha) && !/cuota|upgrade/i.test(x.pago || '') && !/taller/i.test(x.producto || '')) : null;
     const luz = (vals) => {
       const v = vals.filter((x) => x != null);
       if (v.length < 2) return '<span class="fn-luz gris"></span> Falta un dato';
@@ -429,7 +440,7 @@
     const comp = (que, pares) => [que, pares.map(([n, v]) => '<span class="fn-par">' + n + ': <b>' + nf(v) + '</b></span>').join(' '), luz(pares.map((p) => p[1]))];
     const filas = [
       comp('Agendas', [['Setters (Métricas)', r.agendasTracker], ['GHL', r.agendas]]),
-      comp('Cierres', [['Pestaña Shows', r.cierresShows], ['GHL', r.cierresGhl], ['Ventas (sin cuotas)', sh ? sh.length : null]]),
+      comp('Cierres', [['Pestaña Shows', r.cierresShows], ['GHL', r.cierresGhl], ['Ventas nuevas', sh ? sh.length : null]]),
       comp('Leads', [['Meta', r.leadsMeta], ['ClickFunnels', r.registros], ['GHL (ClickFunnels)', r.leadsCF]]),
     ];
     const max = (xs) => (xs && xs.length ? xs.map((x) => x.fecha).sort().pop() : null);

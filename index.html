@@ -4315,6 +4315,12 @@
     // Los leads que escriben por DM de Instagram no traen UTM y caían en "Sin fuente": son orgánicos.
     { const dm = Math.min(g.sin.l, (leadsData && leadsData.canales && leadsData.canales['Instagram DM (orgánico)']) || 0); g.sin.l -= dm; g.organico.l += dm; }
     (ventas || []).forEach(v => { g[grupoCash(v.source)].$ += v.cash || 0; });
+    // Desde noviembre 2026 los cierres del embudo son los mismos de la tarjeta Cierres: ventas nuevas de la pestaña Ventas (sin cuotas, talleres ni upgrades),
+    // repartidas por la columna Source. Antes salían de GHL por UTM, que contaba duplicados y ventas de otro mes (dic 2026: 3 en el embudo, 0 en la tarjeta).
+    if(cierresDesdeVentas(claveDeMes(anio, mes)) && ventas){
+      Object.values(g).forEach(x => { x.c = 0; });
+      ventas.filter(cuentaComoCierre).forEach(v => { g[grupoCash(v.source)].c++; });
+    }
     const sel = embudoFuente === 'todas' ? Object.values(g).reduce((t, x) => ({ l: t.l + x.l, a: t.a + x.a, s: t.s + x.s, c: t.c + x.c, $: t.$ + x.$ }), { l: 0, a: 0, s: 0, c: 0, $: 0 }) : g[embudoFuente];
     const etapas = [['Leads', sel.l], ['Agendadas', sel.a], ['Shows', sel.s], ['Cierres', sel.c]];
     const max = Math.max(1, ...etapas.map(e => e[1]));
@@ -4722,7 +4728,7 @@
   const UTM_LINK_VSL = 'https://shu.stepherup.com/vsl/';
   const UTM_LINK_WEBINAR = 'https://shu.stepherup.com/masterclass/';   // landing A: "El sistema para crecer tu marca personal…"
   const UTM_LINK_WEBINAR2 = 'https://shu.stepherup.com/clase/';        // landing B: "El sistema de contenido + anuncios…"
-  const UTM_LINK_FORMULARIO = 'https://shu.stepherup.com/formulario/';   // quiz de calificación (después sigue al calendario)
+  const UTM_LINK_FORMULARIO = 'https://shu.stepherup.com/form';   // paso Formulario del funnel "Step Her Up - Aplicación" (después sigue al calendario). /formulario/ abría una copia suelta fuera del funnel.
   const UTM_LINK_PDF = 'https://shu.stepherup.com/pdf/';                // pasarela: cuenta el clic y abre el PDF
   const utmLinkDestino = d => d === 'vsl' ? UTM_LINK_VSL : d === 'webinar' ? UTM_LINK_WEBINAR : d === 'webinar2' ? UTM_LINK_WEBINAR2 : d === 'formulario' ? UTM_LINK_FORMULARIO : '';
   const utmSel = { destino: 'vsl', source: 'instagram', medium: 'bio' };
@@ -7705,7 +7711,13 @@
     const ventasTab = await leerVentasMes(anio, mes);
     const hayVentasTab = (ventasTab || []).length > 0;
     const ventasRoas = hayVentasTab ? ventasTab.reduce((a, v) => a + (v.cash || 0), 0) : totVentas;
-    const ventasAdsRoas = hayVentasTab ? ventasTab.filter(v => /ads/i.test(v.source || '')).reduce((a, v) => a + (v.cash || 0), 0) : totVentasAds;
+    // ROAS de ads: solo cuenta los cobros con fuente Ads desde el primer día con gasto en este mes. Lo que se cobró antes de que arrancaran
+    // los anuncios del mes viene de anuncios del mes anterior (ej.: dic 2026, venta del 2/12 y campaña desde el 10/12): se avisa aparte y no infla el ROAS.
+    const primerDiaGasto = gastoPorDia.findIndex(g => g > 0) + 1; // 0 = sin gasto este mes
+    const desdeGastoDelMes = v => { const f = parseFechaSheet(v.fecha); return !f || primerDiaGasto === 0 || f.getFullYear() !== anio || f.getMonth() !== mes || f.getDate() >= primerDiaGasto; };
+    const adsTabFilas = hayVentasTab ? ventasTab.filter(v => /ads/i.test(v.source || '')) : [];
+    const ventasAdsRoas = hayVentasTab ? adsTabFilas.filter(desdeGastoDelMes).reduce((a, v) => a + (v.cash || 0), 0) : totVentasAds;
+    const adsArrastre = hayVentasTab ? adsTabFilas.filter(v => !desdeGastoDelMes(v)).reduce((a, v) => a + (v.cash || 0), 0) : 0;
     // Ventas del mes = clientas distintas en la pestaña Ventas (una clienta que paga en cuotas cuenta una vez por mes).
     const clientaClave = v => String(v.clienta || '').trim().toLowerCase();
     // Desde noviembre 2026 las cuotas suman al cash y nada más: CAC, ticket e ingreso por show cuentan solo ventas nuevas (cuentaComoCierre).
@@ -7725,13 +7737,14 @@
       : (SHEET_ADS_CSV_URL
         ? 'Sin datos todavía para ' + mesElegido + ' — cargá filas en la pestaña "Ads" del Google Sheet'
         : 'Falta conectar la pestaña "Ads" del Google Sheet (Fecha | Gasto)');
-    document.getElementById('statusAds').textContent = estadoAds;
+    const notaArrastre = huboDatosAds && adsArrastre > 0 ? 'El ROAS de ads no cuenta $' + Math.round(adsArrastre).toLocaleString('es-AR') + ' con fuente Ads cobrados antes del ' + primerDiaGasto + '/' + (mes + 1) + ', el primer día con gasto de este mes: vienen de anuncios del mes anterior. El ROAS general sí los incluye.' : '';
+    document.getElementById('statusAds').textContent = estadoAds || notaArrastre;
 
     // Pestaña "Ads": mismos ROAS + gasto diario; el costo por lead se
     // completa en renderAdsTab cuando también llegaron los leads de GHL.
     document.getElementById('adsTabRoasAds').textContent = huboDatosAds ? roas(ventasAdsRoas, totGastoAds) : '–';
     document.getElementById('adsTabRoasGeneral').textContent = huboDatosAds ? roas(ventasRoas, totGastoAds) : '–';
-    document.getElementById('statusAdsTab').textContent = estadoAds;
+    document.getElementById('statusAdsTab').textContent = estadoAds || notaArrastre;
     const cashPorDia = new Array(dias).fill(0), cashFuente = { ads: 0, org: 0, otro: 0 };
     (ventasTab || []).forEach(v => {
       const f = parseFechaSheet(v.fecha);
@@ -8661,8 +8674,9 @@
   }
   function pintarConversionFunnel(){
     const leads = leadsDelMes();
-    if(leads == null || !ghlTotales){ fijarValorNumero('mateConversionFunnel', '–'); return; }
-    fijarValorNumero('mateConversionFunnel', leads > 0 ? (ghlTotales.cierres / leads * 100).toFixed(1) + '%' : '–');
+    if(leads == null || !ghlTotales || ghlTotales.cierresTasa === null){ fijarValorNumero('mateConversionFunnel', '–'); return; }
+    const cierres = ghlTotales.cierresTasa !== undefined ? ghlTotales.cierresTasa : ghlTotales.cierres;
+    fijarValorNumero('mateConversionFunnel', leads > 0 ? (cierres / leads * 100).toFixed(1) + '%' : '–');
   }
   // ===== Shows del mes: lee la pestaña "Shows" del Tracker. Completa a GHL (que solo cuenta lo que el equipo mueve de etapa):
   // Shows y Cierres de los KPI son el mayor entre GHL y lo cargado en esa pestaña. =====
@@ -8862,9 +8876,13 @@
       const pctGhl = (num, den) => den > 0 ? (num / den * 100).toFixed(1) + '%' : '–';
       fijarValorNumero('mateAgendado', pctGhl(data.totales.agendadas, data.totales.llamadas));
       fijarValorNumero('mateShowRate', pctGhl(data.totales.shows, data.totales.agendadas));
-      fijarValorNumero('mateCierre', pctGhl(data.totales.cierres, data.totales.shows));
-      fijarValorNumero('mateConversion', pctGhl(data.totales.cierres, data.totales.shows));
+      // Desde noviembre 2026 los cierres de las tasas son los MISMOS de la tarjeta Cierres (ventas nuevas de la pestaña Ventas).
+      // Antes se dividían los cierres de GHL por los shows de la pestaña Shows, y daba 200% (dic 2026: 2 cierres en GHL, 1 show).
+      const cierresTasa = cierresDesdeVentas(claveDeMes(anio, mes)) ? (rv ? rv.nuevas : null) : data.totales.cierres;
+      fijarValorNumero('mateCierre', cierresTasa == null ? '–' : pctGhl(cierresTasa, data.totales.shows));
+      fijarValorNumero('mateConversion', cierresTasa == null ? '–' : pctGhl(cierresTasa, data.totales.shows));
       ghlTotales = data.totales;
+      ghlTotales.cierresTasa = cierresTasa;
       pintarRevenueShow();
       utmResumen = data.utm || null;
       renderCampanas();
