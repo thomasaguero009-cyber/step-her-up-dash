@@ -4115,6 +4115,7 @@
     const fila = document.createElement('div');
     fila.className = 'grupo-row'; fila.id = 'dashGrupos';
     fila.innerHTML = GRUPOS_DASH.map(g => '<button type="button" class="grupo-btn" data-grupo="' + g[0] + '">' + g[0] + '</button>').join('');
+    fila.insertAdjacentHTML('beforeend', '<a class="grupo-btn" href="fastcall/" style="text-decoration:none">Fast Call</a>');
     nav.parentNode.insertBefore(fila, nav);
     nav.style.marginTop = '0';
     // las pestañas quedan en el orden de su sección
@@ -4126,7 +4127,7 @@
       const g = GRUPOS_DASH.find(x => x[0] === nombre); nav.style.display = g && g[1].length === 1 ? 'none' : '';
     };
     fila.addEventListener('click', e => {
-      const b = e.target.closest('.grupo-btn'); if(!b) return;
+      const b = e.target.closest('.grupo-btn'); if(!b || !b.dataset.grupo) return;
       mostrar(b.dataset.grupo);
       const primera = nav.querySelector('.quick-nav-btn[data-tab="' + GRUPOS_DASH.find(g => g[0] === b.dataset.grupo)[1][0] + '"]');
       if(primera) primera.click();

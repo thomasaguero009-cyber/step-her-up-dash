@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fast Call — Step Her Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wine-1:#1a0509; --wine-2:#3d0f1f; --blush:#e9c46a; --blush-2:#cfa24a; --cream:#f7ece9; --dim:rgba(247,236,233,0.55);
+    --card:rgba(255,255,255,0.05); --border:rgba(255,255,255,0.12);
+    --verde:#5fd39a; --amarillo:#f0b955; --rojo:#ef6b73; --azul:#7aa7ff;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; color:var(--cream);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,sans-serif;
+    line-height:1.5;
+    background:
+      radial-gradient(ellipse 1100px 700px at 82% 0%, rgba(90,22,38,0.5), transparent 55%),
+      radial-gradient(ellipse 900px 600px at 15% 60%, rgba(90,22,38,0.35), transparent 55%),
+      linear-gradient(180deg, var(--wine-2) 0%, var(--wine-1) 40%);
+    background-attachment:fixed;
+    min-height:100vh;
+  }
+
+  /* ===== Fondo "vacío": el mismo color de siempre, con bordes que se oscurecen y estrellas sutiles ===== */
+  body::before{
+    content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(1.4px 1.4px at 176px 222px,rgba(255,214,224,0.8),transparent 100%),radial-gradient(1.2px 1.2px at 229px 413px,rgba(255,255,255,0.95),transparent 100%),radial-gradient(1.0px 1.0px at 525px 278px,rgba(255,226,234,0.3),transparent 100%),radial-gradient(0.9px 0.9px at 446px 43px,rgba(255,255,255,0.89),transparent 100%),radial-gradient(1.6px 1.6px at 51px 231px,rgba(255,214,224,0.88),transparent 100%),radial-gradient(1.6px 1.6px at 460px 25px,rgba(255,255,255,0.72),transparent 100%),radial-gradient(0.9px 0.9px at 385px 19px,rgba(255,255,255,0.93),transparent 100%),radial-gradient(0.9px 0.9px at 28px 240px,rgba(255,214,224,0.86),transparent 100%),radial-gradient(0.9px 0.9px at 504px 85px,rgba(255,255,255,0.32),transparent 100%),radial-gradient(1.0px 1.0px at 84px 407px,rgba(255,255,255,0.82),transparent 100%),radial-gradient(1.2px 1.2px at 133px 294px,rgba(255,255,255,0.94),transparent 100%),radial-gradient(0.9px 0.9px at 357px 480px,rgba(255,226,234,0.72),transparent 100%),radial-gradient(1.2px 1.2px at 381px 496px,rgba(255,214,224,0.59),transparent 100%),radial-gradient(0.8px 0.8px at 403px 144px,rgba(255,214,224,0.36),transparent 100%),radial-gradient(0.9px 0.9px at 10px 259px,rgba(255,255,255,0.77),transparent 100%),radial-gradient(0.9px 0.9px at 593px 631px,rgba(255,255,255,0.8),transparent 100%),radial-gradient(0.8px 0.8px at 193px 693px,rgba(255,226,234,0.42),transparent 100%),radial-gradient(1.3px 1.3px at 362px 619px,rgba(255,255,255,0.35),transparent 100%),radial-gradient(1.2px 1.2px at 75px 186px,rgba(255,255,255,0.43),transparent 100%),radial-gradient(1.2px 1.2px at 700px 540px,rgba(255,214,224,0.78),transparent 100%),radial-gradient(0.7px 0.7px at 175px 612px,rgba(255,214,224,0.42),transparent 100%),radial-gradient(1.3px 1.3px at 690px 261px,rgba(255,255,255,0.35),transparent 100%),radial-gradient(1.2px 1.2px at 457px 425px,rgba(255,226,234,0.5),transparent 100%),radial-gradient(1.1px 1.1px at 61px 272px,rgba(255,255,255,0.23),transparent 100%),radial-gradient(0.7px 0.7px at 182px 411px,rgba(255,255,255,0.41),transparent 100%),radial-gradient(0.7px 0.7px at 162px 498px,rgba(255,214,224,0.28),transparent 100%),radial-gradient(1.2px 1.2px at 36px 225px,rgba(255,255,255,0.42),transparent 100%),radial-gradient(1.2px 1.2px at 385px 623px,rgba(255,214,224,0.5),transparent 100%),radial-gradient(1.0px 1.0px at 323px 150px,rgba(255,255,255,0.36),transparent 100%),radial-gradient(0.8px 0.8px at 399px 709px,rgba(255,226,234,0.63),transparent 100%),radial-gradient(1.1px 1.1px at 615px 341px,rgba(255,214,224,0.72),transparent 100%),radial-gradient(0.9px 0.9px at 271px 707px,rgba(255,255,255,0.78),transparent 100%);
+    background-size:613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 613px 509px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px, 809px 727px;
+  }
+  body::after{
+    content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+    background:radial-gradient(ellipse 85% 75% at 50% 38%, transparent 35%, rgba(8,1,4,0.62) 100%);
+  }
+  html::after{
+    content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:radial-gradient(1.5px 1.5px at 281px 153px,rgba(255,255,255,0.73),transparent 100%),radial-gradient(1.5px 1.5px at 923px 813px,rgba(255,226,234,0.95),transparent 100%),radial-gradient(1.8px 1.8px at 267px 319px,rgba(255,214,224,0.85),transparent 100%),radial-gradient(1.5px 1.5px at 457px 644px,rgba(255,214,224,0.77),transparent 100%),radial-gradient(2.0px 2.0px at 420px 735px,rgba(255,255,255,0.95),transparent 100%),radial-gradient(1.8px 1.8px at 24px 404px,rgba(255,255,255,0.72),transparent 100%);
+    background-size:1117px 923px;
+    animation:titilar 7s ease-in-out infinite;
+  }
+  @keyframes titilar{ 0%,100%{ opacity:.25; } 50%{ opacity:.95; } }
+  @media (prefers-reduced-motion:reduce){ html::after{ animation:none; opacity:.6; } }
+  body{ font-family:"Inter",-apple-system,BlinkMacSystemFont,sans-serif; padding:0 20px 60px; -webkit-font-smoothing:antialiased; }
+  .wrap{ max-width:960px; margin:0 auto; }
+
+  /* Franja de aviso: pegada arriba mientras haya una lead sin atender */
+  .banner{ display:none; position:sticky; top:0; z-index:5; background:var(--blush); color:var(--wine-1); padding:12px 18px; margin:0 -20px;
+    align-items:center; justify-content:space-between; gap:14px; font-size:18px; font-weight:700; }
+  .banner.on{ display:flex; animation:late 1.2s infinite; }
+  @keyframes late{ 50%{ background:var(--blush-2); } }
+  .banner button{ font:inherit; font-size:13px; font-weight:700; cursor:pointer; color:var(--wine-1); background:transparent; border:1.5px solid var(--wine-1); border-radius:8px; padding:6px 12px; white-space:nowrap; }
+
+  header{ display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px 0 8px; }
+  h1{ font-family:"Playfair Display",Georgia,serif; font-size:30px; line-height:1; margin:0; font-weight:700; display:flex; align-items:center; gap:12px; }
+  .ejemplo{ font-family:"Inter",sans-serif; font-size:10px; font-weight:700; letter-spacing:.14em; color:var(--dim); border:1px solid var(--border); border-radius:5px; padding:3px 7px; }
+  #sonido{ display:flex; align-items:center; gap:9px; font:inherit; font-size:13px; font-weight:600; cursor:pointer; color:var(--cream);
+    background:transparent; border:1px solid var(--border); border-radius:999px; padding:8px 15px; }
+  #sonido:hover{ background:rgba(255,255,255,.08); }
+  #sonido .punto{ width:9px; height:9px; border-radius:50%; background:var(--rojo); }
+  #sonido.on .punto{ background:var(--verde); }
+  #sonido.pide{ border-color:var(--blush); }
+  #sonido.pide .punto{ animation:parpadea 1.1s infinite; }
+  @keyframes parpadea{ 50%{ opacity:.3; } }
+  .conteo{ font-size:14px; color:var(--dim); margin:0 0 18px; }
+  .conteo b{ color:var(--cream); font-weight:600; }
+
+  h2{ font-family:"Playfair Display",Georgia,serif; font-size:17px; font-weight:600; margin:22px 0 8px; color:var(--dim); }
+
+  /* Una lead = una fila. Lo importante: nombre, teléfono, tiempo y Llamar. Lo demás, al tocar "ver más". */
+  .fila{ position:relative; background:var(--card); border:1px solid var(--border); border-radius:12px; margin-bottom:7px; overflow:hidden; }
+  .fila::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--c); }
+  .fila.verde{ --c:var(--verde); } .fila.amarillo{ --c:var(--amarillo); } .fila.rojo{ --c:var(--rojo); } .fila.frio{ --c:var(--azul); }
+  .fila.nueva{ border-color:var(--blush); box-shadow:0 0 0 2px rgba(233,196,106,.4); }
+  .principal{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:16px; align-items:center; padding:12px 14px 12px 22px; }
+  .quien{ display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; min-width:0; }
+  .nombre{ font-family:"Playfair Display",Georgia,serif; font-size:22px; font-weight:700; line-height:1.15; }
+  .tel{ font-size:17px; font-weight:500; font-variant-numeric:tabular-nums; color:var(--cream); opacity:.85; }
+  .agendo{ font-size:12px; font-weight:700; color:var(--verde); }
+  .chev{ width:9px; height:9px; border-right:2px solid var(--dim); border-bottom:2px solid var(--dim); transform:rotate(45deg); align-self:center; margin:-3px 0 0 2px; transition:transform .2s; }
+  .fila.abierta .chev{ transform:rotate(-135deg); margin-top:4px; }
+  .principal{ cursor:pointer; }
+  .principal:hover{ background:rgba(255,255,255,.04); }
+  .crm{ margin-top:10px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .crm .aviso{ font-size:12.5px; color:var(--amarillo); }
+  .espera{ font-family:"Playfair Display",Georgia,serif; font-size:24px; font-weight:700; color:var(--c); min-width:92px; text-align:right; white-space:nowrap; }
+  .acciones{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  @media (max-width:480px){ .acciones .btn{ padding:10px 13px; font-size:14px; } }
+  .btn{ font:inherit; cursor:pointer; text-decoration:none; text-align:center; border-radius:9px; padding:10px 18px; font-size:15px; font-weight:700; border:1px solid var(--border); color:var(--cream); background:transparent; white-space:nowrap; }
+  .btn:hover{ background:rgba(255,255,255,.1); }
+  .btn.llamar{ background:var(--blush); color:var(--wine-1); border-color:var(--blush); }
+  .btn.llamar:hover{ background:var(--blush-2); }
+  .btn.hecho{ font-size:13px; font-weight:600; color:var(--dim); border-color:transparent; padding:10px 8px; }
+  .detalle{ display:none; padding:0 22px 14px; font-size:14px; line-height:1.6; color:var(--dim); }
+  .detalle b{ color:var(--cream); font-weight:600; }
+  .detalle div{ white-space:pre-line; }
+  .fila.abierta .detalle{ display:block; }
+
+  .derecha{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+  .quien-soy{ font-size:13px; color:var(--dim); display:flex; align-items:center; gap:8px; }
+  #yo{ font:inherit; font-size:13px; font-weight:600; color:var(--cream); background:rgba(255,255,255,.06); border:1px solid var(--border); border-radius:999px; padding:8px 12px; cursor:pointer; }
+  #yo option{ color:#111; }
+  .tomada{ font-size:12px; font-weight:600; color:var(--blush); }
+  .fila.ajena{ opacity:.6; }
+  .presencia{ font-size:12px; font-weight:600; display:inline-flex; align-items:center; gap:6px; color:var(--dim); }
+  .presencia::before{ content:""; width:8px; height:8px; border-radius:50%; background:currentColor; }
+  .presencia.si{ color:var(--verde); } .presencia.si::before{ animation:parpadea 1.4s infinite; }
+  .vacio{ padding:14px; text-align:center; border:1px dashed var(--border); border-radius:12px; color:var(--dim); font-size:14px; }
+
+  /* Controles de prueba: escondidos en una esquina */
+  .prueba{ position:fixed; right:14px; bottom:12px; z-index:4; display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+  .prueba .abrir{ font:inherit; font-size:11px; cursor:pointer; color:var(--dim); background:rgba(26,5,9,.85); border:1px solid var(--border); border-radius:7px; padding:5px 10px; }
+  .prueba .panel{ display:none; flex-direction:column; gap:5px; background:rgba(26,5,9,.96); border:1px solid var(--border); border-radius:10px; padding:10px; width:210px; }
+  .prueba.abierto .panel{ display:flex; }
+  .prueba .panel p{ margin:0 0 4px; font-size:11px; color:var(--dim); line-height:1.4; }
+  .prueba .panel button{ font:inherit; font-size:12px; cursor:pointer; color:var(--cream); background:var(--card); border:1px solid var(--border); border-radius:7px; padding:6px 10px; text-align:left; }
+  .prueba .panel button:hover{ background:rgba(255,255,255,.12); }
+
+  @media (max-width:760px){
+    .principal{ grid-template-columns:1fr auto; } .acciones{ grid-column:1 / -1; } .espera{ grid-row:1; grid-column:2; min-width:0; }
+  }
+
+  .login{ max-width:360px; margin:12vh auto 0; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:28px 26px; }
+  .login h1{ margin:0 0 4px; } .login p{ margin:0 0 18px; color:var(--dim); font-size:14px; }
+  .login label{ display:block; font-size:12px; font-weight:600; color:var(--dim); margin:12px 0 5px; }
+  .login input, .login select{ width:100%; font:inherit; font-size:15px; color:var(--cream); background:rgba(255,255,255,.06); border:1px solid var(--border); border-radius:9px; padding:11px 12px; }
+  .login input:focus, .login select:focus{ outline:none; border-color:var(--blush); }
+  .login .btn{ width:100%; margin-top:18px; } .login .err{ margin-top:12px; font-size:13px; color:var(--rojo); min-height:18px; }
+  .oculto{ display:none !important; }
+  .salir{ font:inherit; font-size:12px; cursor:pointer; color:var(--dim); background:transparent; border:0; text-decoration:underline; padding:4px; }
+  .estado{ font-size:12px; color:var(--dim); }
+  .estado.mal{ color:var(--rojo); font-weight:600; }
+
+</style>
+</head>
+<body>
+<div class="banner" id="banner"><span id="bannerTxt"></span><button id="silenciar" type="button">Silenciar</button></div>
+
+<div class="wrap oculto" id="sinClave">
+  <form class="login" id="formClave">
+    <h1>Fast Call</h1>
+    <p>Entrá con el link del equipo, o pegalo acá (una sola vez).</p>
+    <label for="link">Link del equipo</label><input id="link" autocomplete="off" required>
+    <button class="btn llamar" type="submit">Entrar</button>
+    <div class="err" id="errLink"></div>
+  </form>
+</div>
+
+<div class="wrap oculto" id="entrada">
+  <form class="login" id="formLogin">
+    <h1>Fast Call</h1>
+    <p>Elegí quién sos para empezar.</p>
+    <label for="quien">¿Quién sos?</label><select id="quien" required></select>
+    <button class="btn llamar" type="submit">Entrar</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+
+<div class="wrap oculto" id="app">
+  <header>
+    <h1>Fast Call</h1>
+    <div class="derecha">
+      <a class="salir" href="../">Volver al dash</a>
+      <span class="quien-soy">Sos <select id="yo"></select></span>
+      <button id="sonido" class="pide"><span class="punto"></span><span id="sonidoTxt">Activar sonido</span></button>
+    </div>
+  </header>
+  <p class="conteo"><span id="conteo"></span> <span class="estado" id="estado"></span></p>
+  <div id="listaLlamar"></div>
+</div>
+
+<div class="prueba" id="prueba">
+  <div class="panel">
+    <p>Escuchá cómo suenan los avisos.</p>
+    <button id="oirNueva">Escuchar: lead nueva</button>
+    <button id="oirAgendo">Escuchar: agendó</button>
+  </div>
+  <button class="abrir" id="abrirPrueba">Sonidos</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+  var SUPA_URL = 'https://kiqktruruodqzzfwhadc.supabase.co';
+  // La clave no está en el código (el repo es público): viene en el link del equipo (#k=...) y queda guardada en el dispositivo.
+  function claveDe(t){ var m = /[#&]k=([\w-]+)/.exec(t || ''); return m ? m[1] : ''; }
+  var SUPA_KEY = claveDe(location.hash);
+  try { if (SUPA_KEY) localStorage.setItem('fc-k', SUPA_KEY); else SUPA_KEY = localStorage.getItem('fc-k') || ''; } catch (e) {}
+  var db = SUPA_KEY ? window.supabase.createClient(SUPA_URL, SUPA_KEY, { auth: { persistSession: false } }) : null;
+  var SETTERS = ['Paula', 'Camila'];
+  var MIN = 60000, H = 60 * MIN, D = 24 * H, VENTANA = 10 * MIN;
+  var leads = [], yo = '', canal = null, ultimaFirma = '', abiertas = {}, cargando = false;
+  function $(id){ return document.getElementById(id); }
+  function ahora(){ return Date.now(); }
+  function ms(x){ return new Date(x).getTime(); }
+  // En el celular se ofrecen las dos formas de llamar (app del teléfono y Zoom Phone); en la compu, solo Zoom Phone.
+  var MOVIL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+  function limpia(t){ return (t || '').replace(/\D/g, ''); }
+  // "Sin atender": llegó (o agendó) hace poco y nadie la tomó. Pasados 10 minutos deja de sonar, pero sigue en la lista como "esperando".
+  function sinAtender(l){ return l.estado === 'nueva' && !l.tomada_por && ahora() - ms(l.alerta_en) < VENTANA; }
+  function pendientes(){ return leads.filter(sinAtender); }
+  function ultima(p){ return p.reduce(function(m, l){ return ms(l.alerta_en) >= ms(m.alerta_en) ? l : m; }, p[0]); }
+  function fmt(t){
+    var m = Math.floor(t / MIN);
+    if (m < 1) return 'ahora';
+    if (m < 60) return m + ' min';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' h ' + (m % 60) + ' min';
+    var d = Math.floor(h / 24); return d + (d === 1 ? ' día' : ' días');
+  }
+  // Presencia: la página de la lead avisa cada ~15 s que sigue abierta. Si pasó más de 75 s sin aviso, se fue.
+  function enPagina(l){ return !!l.visto_en && ahora() - ms(l.visto_en) < 75000; }
+  function color(t){ return t < 5*MIN ? 'verde' : (t < H ? 'amarillo' : 'rojo'); }
+
+  /* ---------- Entrada ---------- */
+  function mostrar(logueada){ $('entrada').classList.toggle('oculto', logueada); $('app').classList.toggle('oculto', !logueada); }
+  function guardado(){ try { var n = localStorage.getItem('fc-yo'); return SETTERS.indexOf(n) >= 0 ? n : ''; } catch (e) { return ''; } }
+  [$('quien'), $('yo')].forEach(function(s, i){
+    if (i === 0){ var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Elegí tu nombre'; s.appendChild(o0); }
+    SETTERS.forEach(function(n){ var o = document.createElement('option'); o.value = n; o.textContent = n; s.appendChild(o); });
+  });
+  $('quien').value = guardado(); $('yo').value = guardado() || SETTERS[0];
+  function elegir(n){ yo = n; try { localStorage.setItem('fc-yo', n); } catch (e) {} $('yo').value = n; ultimaFirma = ''; pintar(); }
+  $('yo').onchange = function(){ elegir($('yo').value); };
+  $('formLogin').onsubmit = function(e){
+    e.preventDefault();
+    if (!$('quien').value){ $('err').textContent = 'Elegí tu nombre.'; return; }
+    elegir($('quien').value); entrar();
+  };
+  function entrar(){ mostrar(true); arrancar(); }
+
+  /* ---------- Datos en vivo ---------- */
+  function aplicarFila(row, viejaFila){
+    var prev = leads.filter(function(l){ return l.id === row.id; })[0];
+    leads = leads.filter(function(l){ return l.id !== row.id; });
+    if (row.estado === 'nueva') leads.push(row);
+    var nueva = sinAtender(row) && (!prev || prev.alerta_en !== row.alerta_en);
+    if (nueva) iniciarAlarma(row.motivo); else revisarAlarma();
+    ultimaFirma = ''; pintar();
+  }
+  function cargar(){
+    if (cargando) return; cargando = true;
+    db.from('leads').select('*').eq('estado', 'nueva').order('entro_en', { ascending:false }).limit(300).then(function(r){
+      cargando = false;
+      if (r.error){ estado('Sin conexión. Reintentando…', true); return; }
+      estado('', false); leads = r.data || []; revisarAlarma(); ultimaFirma = ''; pintar();
+    });
+  }
+  function estado(txt, mal){ $('estado').textContent = txt; $('estado').className = 'estado' + (mal ? ' mal' : ''); }
+  var timerCarga = null;
+  function arrancar(){
+    parar(); cargar();
+    canal = db.channel('leads-en-vivo')
+      .on('postgres_changes', { event:'*', schema:'public', table:'leads' }, function(p){ if (p.new && p.new.id) aplicarFila(p.new); else cargar(); })
+      .subscribe(function(s){ if (s === 'SUBSCRIBED') cargar(); else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') estado('Sin conexión en vivo. Reintentando…', true); });
+    // Respaldo: si una pestaña en segundo plano se pierde un aviso, se pone al día sola.
+    timerCarga = setInterval(cargar, 20000);
+  }
+  function parar(){ if (canal){ db.removeChannel(canal); canal = null; } clearInterval(timerCarga); pararAlarma(); }
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden && canal) cargar(); });
+
+  // "La llamo yo": solo gana la primera. Si dos tocan a la vez, la base le da la lead a una y la otra ve quién la tiene.
+  function actualizar(l, cambios){ Object.keys(cambios).forEach(function(k){ l[k] = cambios[k]; }); revisarAlarma(); ultimaFirma = ''; pintar(); }
+  function tomar(l){
+    if (l.tomada_por) return;
+    actualizar(l, { tomada_por: yo });
+    db.from('leads').update({ tomada_por: yo }).eq('id', l.id).is('tomada_por', null).select().then(function(r){ if (r.error || !r.data || !r.data.length) cargar(); });
+  }
+  function hecha(l){
+    var cambios = { estado:'llamada' }; if (!l.tomada_por) cambios.tomada_por = yo;
+    db.from('leads').update(cambios).eq('id', l.id).then(function(r){ if (r.error) cargar(); });
+    leads = leads.filter(function(x){ return x.id !== l.id; }); revisarAlarma(); ultimaFirma = ''; pintar();
+  }
+
+  function fila(l, t, frio){
+    var d = document.createElement('div');
+    var ajena = l.tomada_por && l.tomada_por !== yo;
+    d.className = 'fila ' + (frio ? 'frio' : color(t)) + (sinAtender(l) ? ' nueva' : '') + (abiertas[l.id] ? ' abierta' : '') + (ajena ? ' ajena' : '');
+    d.setAttribute('data-id', l.id);
+    d.innerHTML =
+      '<div class="principal">' +
+        '<div class="quien"><span class="nombre"></span><span class="tel"></span><span class="agendo"></span><span class="presencia"></span><span class="tomada"></span><span class="chev"></span></div>' +
+        '<div class="espera"></div>' +
+        '<div class="acciones">' + (MOVIL ? '<a class="btn llamar" href="tel:+' + limpia(l.telefono) + '">Celular</a><a class="btn llamar" href="zoomphonecall://+' + limpia(l.telefono) + '">Zoom Phone</a>' : '<a class="btn llamar" href="zoomphonecall://+' + limpia(l.telefono) + '">Llamar</a>') +
+        '<a class="btn" target="_blank" rel="noopener" href="https://wa.me/' + limpia(l.telefono) + '">WhatsApp</a>' +
+        '<button class="btn hecho" type="button">Ya la llamé</button></div>' +
+      '</div>' +
+      '<div class="detalle"></div>';
+    d.querySelector('.nombre').textContent = l.nombre;
+    d.querySelector('.tel').textContent = l.telefono || '';
+    var agendada = l.motivo === 'agendo' || !!l.agendo_en;
+    d.querySelector('.agendo').textContent = agendada ? 'Agendó' : '';
+    var pr = d.querySelector('.presencia');
+    if (l.visto_en){ var si = enPagina(l); pr.className = 'presencia' + (si ? ' si' : ''); pr.textContent = si ? 'Sigue en ' + (l.pagina || 'la página') : 'Ya se fue'; } else pr.style.display = 'none';
+    d.querySelector('.tomada').textContent = l.tomada_por ? (l.tomada_por === yo ? 'La llamás vos' : 'La llama ' + l.tomada_por) : '';
+    d.querySelector('.espera').textContent = fmt(t);
+    var det = d.querySelector('.detalle');
+    function linea(k, v){ var p = document.createElement('div'); var b = document.createElement('b'); b.textContent = k + ': '; p.appendChild(b); p.appendChild(document.createTextNode(v)); det.appendChild(p); }
+    linea('Vino de', l.origen || 'sin dato');
+    linea('Su llamada', l.agendo_en ? 'agendada ' + l.agendo_en : (agendada ? 'agendada (mirá la hora en el CRM)' : 'todavía no agendó, solo dejó sus datos'));
+    linea('Notas', l.nota || 'sin notas');
+    if (l.ghl_url){
+      var crm = document.createElement('div'); crm.className = 'crm';
+      var a = document.createElement('a'); a.className = 'btn'; a.textContent = 'Abrir en el CRM'; a.target = '_blank'; a.rel = 'noopener'; a.href = l.ghl_url;
+      crm.appendChild(a); det.appendChild(crm);
+    }
+    d.querySelector('.principal').addEventListener('click', function(e){
+      if (e.target.closest('.acciones')) return;
+      abiertas[l.id] = !abiertas[l.id]; d.classList.toggle('abierta', !!abiertas[l.id]);
+    });
+    Array.prototype.forEach.call(d.querySelectorAll('.llamar'), function(a){ a.addEventListener('click', function(){ tomar(l); }); });
+    d.querySelector('a[href^="https://wa.me"]').addEventListener('click', function(){ tomar(l); });
+    d.querySelector('.hecho').onclick = function(){ hecha(l); };
+    return d;
+  }
+
+  function pintar(){
+    var t = ahora(), llamar = [], frias = [];
+    leads.forEach(function(l){ var e = t - ms(l.entro_en); (e > D ? frias : llamar).push({ l:l, ms:e }); });
+    var todas = llamar.concat(frias);
+    todas.sort(function(a,b){ return (sinAtender(b.l) - sinAtender(a.l)) || (a.ms - b.ms); });
+    var rojas = llamar.filter(function(x){ return x.ms >= H; }).length;
+    $('conteo').innerHTML = '<b>' + llamar.length + '</b> para llamar' + (rojas ? ' · <b>' + rojas + '</b> esperan más de 1 hora' : '') + (frias.length ? ' · <b>' + frias.length + '</b> enfriadas' : '');
+    var firma = yo + '#' + todas.map(function(x){ return x.l.id + ':' + color(x.ms) + ':' + (x.ms > D) + ':' + sinAtender(x.l) + ':' + (x.l.tomada_por || '') + ':' + (x.l.agendo_en || '') + ':' + enPagina(x.l); }).join('|');
+    if (firma === ultimaFirma){
+      var pm = {}; todas.forEach(function(x){ pm[x.l.id] = x.ms; });
+      Array.prototype.forEach.call(document.querySelectorAll('.fila'), function(f){ var v = pm[f.getAttribute('data-id')]; if (v !== undefined) f.querySelector('.espera').textContent = fmt(v); });
+      return;
+    }
+    ultimaFirma = firma;
+    var A = $('listaLlamar'); A.innerHTML = '';
+    if (!todas.length) A.innerHTML = '<div class="vacio">No hay nadie esperando. Todo al día.</div>';
+    todas.forEach(function(x){ A.appendChild(fila(x.l, x.ms, x.ms > D)); });
+    pintarAviso();
+  }
+
+  var parp = false, tituloTimer = null;
+  function pintarAviso(){
+    var p = pendientes(), b = $('banner');
+    if (p.length){
+      var l = ultima(p), ag = l.motivo === 'agendo';
+      $('bannerTxt').textContent = (p.length > 1 ? p.length + ' leads sin atender · ' : '') + (ag ? '¡Agendó! ' : 'Lead nueva · ') + l.nombre + ' · ' + (l.telefono || '');
+      b.className = 'banner on';
+      $('silenciar').style.display = alarma ? '' : 'none';
+      if (!tituloTimer) tituloTimer = setInterval(function(){
+        parp = !parp; var q = pendientes();
+        var u = q.length ? ultima(q) : null; document.title = u ? (parp ? '(' + q.length + ') ' + (u.motivo === 'agendo' ? '¡Agendó!' : '¡Lead nueva!') : 'Llamá a ' + u.nombre) : 'Fast Call — Step Her Up';
+      }, 1000);
+    } else {
+      b.className = 'banner';
+      if (tituloTimer){ clearInterval(tituloTimer); tituloTimer = null; }
+      var n = leads.filter(function(l){ return ahora() - ms(l.entro_en) <= D; }).length;
+      document.title = (n ? '(' + n + ') ' : '') + 'Fast Call — Step Her Up';
+    }
+  }
+
+  /* ---------- Sonido ----------
+     Lead nueva: dos arpegios cortos que suben (tipo marimba), cada 4 s durante 1 minuto.
+     Agendó: arpegio de campana que sube y termina en acorde (cada 5 s), distinto a propósito para que se note la diferencia sin mirar.
+     Después, recordatorios más suaves (minutos 2, 3 y 4). Todo se agenda en el reloj del audio, así suena con la pestaña en segundo plano.
+     Se corta al tocar Llamar, WhatsApp o "Ya la llamé", o al silenciar. */
+  var ctx = null, salida = null, sonidoOn = false, alarma = null;
+  function prepararAudio(){
+    if (!ctx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      ctx = new AC();
+      salida = ctx.createGain(); salida.gain.value = 0.9; salida.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running'){ try { ctx.resume(); } catch (e) {} }
+    return true;
+  }
+  // Una nota de campana: la nota base más tres armónicos que se apagan más rápido, para que suene a campana y no a pitido.
+  function campana(a, f, t, dur, vol){
+    [[1, 1, 1], [2, .32, .7], [3, .12, .5], [4.2, .06, .25]].forEach(function(p){
+      var o = ctx.createOscillator(), g = ctx.createGain(), d = dur * p[2];
+      o.type = 'sine'; o.frequency.value = f * p[0];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol * p[1], t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(a.master); o.start(t); o.stop(t + d + 0.05);
+      a.nodes.push(o);
+    });
+  }
+  // Nota "pellizcada" (tipo marimba): ataque seco y se apaga rápido. Se usa para la lead nueva, a propósito distinta a una campana.
+  function pluck(a, f, t, dur, vol){
+    [['triangle', 1, 1, 1], ['sine', 2, .3, .55], ['sine', 3, .08, .3]].forEach(function(p){
+      var o = ctx.createOscillator(), g = ctx.createGain(), d = dur * p[3];
+      o.type = p[0]; o.frequency.value = f * p[1];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol * p[2], t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(a.master); o.start(t); o.stop(t + d + 0.05);
+      a.nodes.push(o);
+    });
+  }
+  // Dos arpegios que suben, rápidos: "ta-ta-ta, ta-ta-TA". Suena a notificación, no a timbre.
+  function patronNueva(a, t, v){
+    [880, 1108.7, 1318.5].forEach(function(f, i){ pluck(a, f, t + i * 0.12, 0.6, 0.6 * v); });
+    [1108.7, 1318.5, 1760].forEach(function(f, i){ pluck(a, f, t + 0.62 + i * 0.12, 0.8, 0.65 * v); });
+  }
+  function patronAgendo(a, t, v){
+    [523.25, 659.25, 783.99, 1046.5].forEach(function(f, i){ campana(a, f, t + i * 0.11, 1.0, 0.4 * v); });
+    [1046.5, 1318.5, 1568].forEach(function(f){ campana(a, f, t + 0.58, 1.9, 0.28 * v); });
+  }
+  function nuevoSonido(){ var m = ctx.createGain(); m.gain.value = 1; m.connect(salida); return { master:m, nodes:[], timer:null }; }
+  function pararAlarma(){
+    if (!alarma || !ctx){ alarma = null; return; }
+    var a = alarma, n = ctx.currentTime; alarma = null; clearTimeout(a.timer);
+    try { a.master.gain.cancelScheduledValues(n); a.master.gain.setValueAtTime(a.master.gain.value, n); a.master.gain.linearRampToValueAtTime(0, n + 0.05); } catch (e) {}
+    a.nodes.forEach(function(o){ try { o.stop(n + 0.06); } catch (e) {} });
+  }
+  function iniciarAlarma(tipo){
+    pararAlarma();                          // nunca se apilan dos alarmas
+    if (!sonidoOn || !prepararAudio()) return;
+    var a = nuevoSonido(), f = tipo === 'agendo' ? patronAgendo : patronNueva, t0 = ctx.currentTime + 0.08, k;
+    var periodo = tipo === 'agendo' ? 5 : 4;
+    for (k = 0; k < 60 / periodo; k++) f(a, t0 + k * periodo, 1);
+    for (k = 2; k <= 4; k++) f(a, t0 + k * 60, 0.4);
+    a.timer = setTimeout(function(){ if (alarma === a){ alarma = null; pintarAviso(); } }, 4 * 60 * 1000 + 3000);
+    alarma = a;
+  }
+  function escuchar(tipo){
+    if (!prepararAudio()) return;
+    var a = nuevoSonido(); (tipo === 'agendo' ? patronAgendo : patronNueva)(a, ctx.currentTime + 0.05, 1);
+  }
+  function revisarAlarma(){ if (!pendientes().length) pararAlarma(); }
+  var bs = $('sonido');
+  bs.onclick = function(){
+    if (!sonidoOn && !prepararAudio()) return;
+    sonidoOn = !sonidoOn;
+    bs.className = sonidoOn ? 'on' : 'pide';
+    $('sonidoTxt').textContent = sonidoOn ? 'Sonido activado' : 'Activar sonido';
+    if (!sonidoOn) pararAlarma(); else if (pendientes().length) iniciarAlarma(ultima(pendientes()).motivo); else escuchar('nueva');
+    pintarAviso();
+  };
+  $('silenciar').onclick = function(){ pararAlarma(); pintarAviso(); };
+  $('abrirPrueba').onclick = function(){ $('prueba').classList.toggle('abierto'); };
+  $('oirNueva').onclick = function(){ escuchar('nueva'); };
+  $('oirAgendo').onclick = function(){ escuchar('agendo'); };
+  setInterval(function(){ if (canal) pintar(); }, 1000);
+  $('formClave').onsubmit = function(e){
+    e.preventDefault();
+    var k = claveDe($('link').value);
+    if (!k){ $('errLink').textContent = 'Ese no es el link del equipo.'; return; }
+    try { localStorage.setItem('fc-k', k); } catch (err) {}
+    location.hash = 'k=' + k; location.reload();
+  };
+  if (!db) $('sinClave').classList.remove('oculto');
+  else if (guardado()){ yo = guardado(); entrar(); } else mostrar(false);
+</script>
+</body>
+</html>
