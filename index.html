@@ -1916,7 +1916,7 @@
         <div class="utm-meta-titulo">Para anuncios de Meta no hace falta un link por anuncio</div>
         <p>Pega estos dos datos una sola vez en el anuncio (o duplica uno que ya los tenga). Meta completa sola la campaña y el anuncio, y esos nombres son los que ves en el dashboard.</p>
         <label>URL del sitio web</label>
-        <div class="utm-meta-fila"><code id="utmMetaUrl">https://dash.stepherup.com/go/</code><button type="button" class="chart-chip" data-copiar="utmMetaUrl">Copiar</button></div>
+        <div class="utm-meta-fila"><code id="utmMetaUrl">https://shu.stepherup.com/class</code><button type="button" class="chart-chip" data-copiar="utmMetaUrl">Copiar</button></div>
         <label>Parámetros de URL (Seguimiento)</label>
         <div class="utm-meta-fila"><code id="utmMetaParams">utm_source=facebook&amp;utm_medium=cpc&amp;utm_campaign={{campaign.name}}&amp;utm_content={{ad.name}}</code><button type="button" class="chart-chip" data-copiar="utmMetaParams">Copiar</button></div>
       </div>
@@ -1933,11 +1933,8 @@
       </div>
 
       <div class="utm-field">
-        <label for="utmContent">Setter o detalle (opcional)</label>
+        <label for="utmContent">Detalle (opcional)</label>
         <div class="utm-chips utm-chips-suave" id="utmContentChips">
-          <button type="button" class="chart-chip" data-valor="paula">Paula</button>
-          <button type="button" class="chart-chip" data-valor="mia">Mia</button>
-          <button type="button" class="chart-chip" data-valor="belen">Belen</button>
         </div>
         <input type="text" id="utmContent" class="modal-input" placeholder="Ej: version_a" autocomplete="off">
       </div>
@@ -4749,10 +4746,9 @@
   const utmCopiedMsg = document.getElementById('utmCopiedMsg');
   const utmCopyBtn = document.getElementById('utmCopyBtn');
 
-  // Destino "VSL" = la pasarela con rastreo del dashboard (/go/): anota de qué link vino cada visita
-  // y sigue al funnel en ClickFunnels (shu.stepherup.com/class) con las UTMs. /vsl/ daba "Page not found".
+  // Destino "VSL" = el link directo del funnel en ClickFunnels, con las UTMs (pedido de Thomas, dic 2026; antes pasaba por /go/). /vsl/ daba "Page not found".
   // Los botones Webinar · Marca personal, Webinar · Instagram y PDF se sacaron (dic 2026): sus páginas no existen en ClickFunnels.
-  const UTM_LINK_VSL = 'https://dash.stepherup.com/go/';
+  const UTM_LINK_VSL = 'https://shu.stepherup.com/class';
   const UTM_LINK_WEBINAR = 'https://shu.stepherup.com/masterclass/';   // landing A: "El sistema para crecer tu marca personal…"
   const UTM_LINK_WEBINAR2 = 'https://shu.stepherup.com/clase/';        // landing B: "El sistema de contenido + anuncios…"
   const UTM_LINK_FORMULARIO = 'https://shu.stepherup.com/form';   // paso Formulario del funnel "Step Her Up - Aplicación" (después sigue al calendario). /formulario/ abría una copia suelta fuera del funnel.
