@@ -8007,14 +8007,16 @@
     if(ultimoMapaClosers) renderBreakdownClosers(ultimoMapaClosers);
     try { renderGraficoClosers(); renderGraficoSetters(); pintarShowsDia(); } catch(e){}
   }
-  // Shows por día del mes activo: de la pestaña Shows del Tracker o, si tiene menos, de lo que cargan las setters (igual que la tarjeta de Shows).
+  // Shows por día del mes activo: de la pestaña Shows del Tracker (igual que la tarjeta de Shows).
   function pintarShowsDia(){
     if(!ctxMes.dias) return;
     const trk = sumarSeries(datosSetters, 'Todos', 'shows', ctxMes.dias);
     const sh = new Array(ctxMes.dias).fill(0);
     (equipo.shows || []).forEach(x => { const f = parseFechaSheet(x.fecha); if(f && f.getFullYear() === ctxMes.anio && f.getMonth() === ctxMes.mes) sh[f.getDate() - 1]++; });
     const suma = a => a.reduce((t, v) => t + v, 0);
-    drawChart('chartShowsDia', 'tooltipShowsDia', (suma(sh) > suma(trk) ? sh : trk).slice(0, ctxMes.diasAMostrar), '#5fd39a', ctxMes.anio, ctxMes.mes, { conteo: true, vacio: 'Todavía no hay shows cargados este mes' });
+    // Desde noviembre 2026, con filas en la pestaña Shows, mandan esas filas (igual que la tarjeta Shows y las pestañas Setters y Closers).
+    const usarPestana = cierresDesdeVentas(claveDeMes(ctxMes.anio, ctxMes.mes)) ? suma(sh) > 0 : suma(sh) > suma(trk);
+    drawChart('chartShowsDia', 'tooltipShowsDia', (usarPestana ? sh : trk).slice(0, ctxMes.diasAMostrar), '#5fd39a', ctxMes.anio, ctxMes.mes, { conteo: true, vacio: 'Todavía no hay shows cargados este mes' });
   }
   const mismaPersona = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   // Cash por día del mes activo salido de la pestaña Ventas del Tracker (la misma fuente que el resto del dashboard). campo = 'closer' | 'setter'; nombre 'Todos' = todo lo que tenga a alguien en ese rol.
