@@ -8849,9 +8849,18 @@
     // Los Shows y el Tracker también se piden desde ya, en paralelo con GHL (antes esperaban a que GHL respondiera para empezar).
     const showsP = leerShows(anio, mes), filasP = obtenerFilasTracker().catch(() => null), ventasP = resumenVentasMes(anio, mes);
     try {
-      const res = await fetch(`${WORKER_URL}/leads-summary?start=${start}&end=${end}`, { signal: ctrl.signal });
-      const data = await res.json();
-      if(!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      // Desde noviembre 2026 las tarjetas salen del Tracker: si GHL no responde (o tarda), se pintan igual con GHL en cero y se avisa.
+      // Antes quedaban en "–" mientras el embudo y la tabla de Ventas mostraban el cash, y no cuadraban entre sí.
+      let data, ghlFallo = '';
+      try {
+        const res = await fetch(`${WORKER_URL}/leads-summary?start=${start}&end=${end}`, { signal: ctrl.signal });
+        data = await res.json();
+        if(!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      } catch(eg){
+        if(!cierresDesdeVentas(claveDeMes(anio, mes))) throw eg;
+        ghlFallo = eg && eg.name === 'AbortError' ? 'tardó demasiado' : ((eg && eg.message) || 'sin respuesta');
+        data = { ok: true, totales: { llamadas: 0, agendadas: 0, shows: 0, cierres: 0, ventas: 0, noShows: 0, descartados: 0, cierresWebinar: 0, ventasWebinar: 0 }, porFuente: {}, utm: null, sinGhl: true };
+      }
       // Si mientras tanto se cambió de mes (o se disparó otro pedido), esta
       // respuesta ya es vieja: no pisar lo que se ve.
       if(pedido !== ghlPedidoActual) return;
@@ -8989,7 +8998,7 @@
       pintarFuentes(cashReal);
 
       const hora = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
-      statusEl.textContent = '';
+      statusEl.textContent = ghlFallo ? 'GHL no respondió (' + ghlFallo + '): los números salen del Tracker; leads, fuentes y campañas quedan sin dato.' : '';
     } catch(e){
       if(pedido !== ghlPedidoActual) return;
       const motivo = e.name === 'AbortError' ? 'tardó demasiado, probá de nuevo' : e.message;
@@ -9018,6 +9027,7 @@
     { key: 'cierres', texto: 'Cierres', color: '#5fd39a' },
   ];
   let funnelPorDiaDatos = null;
+  let funnelFallo = false; // GHL no respondió: Métricas principales se pinta igual con la pestaña Ventas
   let funnelFiltro = 'Todas';
   let funnelPedidoActual = 0;
 
@@ -9033,6 +9043,7 @@
     if(!silencioso){
       statusEl.textContent = 'Conectando con GHL…';
       funnelPorDiaDatos = null;
+      funnelFallo = false;
       renderFacturacion();
     }
 
@@ -9059,7 +9070,8 @@
         ? 'No se pudo actualizar desde GHL (' + motivo + ') — se muestra lo último cargado'
         : 'No se pudo conectar con GHL: ' + motivo;
       statusEl.textContent = msg;
-      document.getElementById('statusFact').textContent = msg;
+      if(!funnelPorDiaDatos){ funnelFallo = true; try { renderFacturacion(); } catch(e2){} }
+      else document.getElementById('statusFact').textContent = msg;
     } finally {
       clearTimeout(t);
     }
@@ -9152,6 +9164,11 @@
       const aj = (funnelPorDiaDatos && funnelPorDiaDatos.ajustesWebinar) || {};
       ventas += (k in aj) ? aj[k] : web;
       if(v && v.cash > 0) ventas = v.cash;
+      if(!funnelPorDiaDatos && funnelFallo){
+        // Sin GHL: el cash sale de la pestaña Ventas si tiene cobros de ese mes; los cierres de esos meses solo estaban en GHL.
+        out.push({ anio: f.getFullYear(), mes: f.getMonth(), clave: k, listo: !!v, ventas: v && v.cash > 0 ? v.cash : null, cierres: null });
+        continue;
+      }
       out.push({ anio: f.getFullYear(), mes: f.getMonth(), clave: k, listo: !!v && !!funnelPorDiaDatos, ventas, cierres });
     }
     return out;
@@ -9186,7 +9203,7 @@
       estado.textContent = 'Leyendo los datos…';
       return;
     }
-    estado.textContent = meses.some(m => m.ventas == null || m.cierres == null) ? 'No se pudo leer algún mes de la pestaña Ventas: aparece con un guion.' : '';
+    estado.textContent = funnelFallo && !funnelPorDiaDatos ? 'GHL no respondió: el cash sale de la pestaña Ventas; los cierres de antes de noviembre solo estaban en GHL y aparecen con guion.' : meses.some(m => m.ventas == null || m.cierres == null) ? 'No se pudo leer algún mes de la pestaña Ventas: aparece con un guion.' : '';
     const actual = meses[meses.length - 1];
     const previo = meses[meses.length - 2];
     const hoy = new Date();
@@ -9971,7 +9988,7 @@
         <div class="eq-head"><span style="width:10px;height:10px;border-radius:50%;background:${color};"></span><h4>${escapeHtml(nombre)}</h4>${cash > 0 && i === 0 ? '<span class="eq-rank">#1 en cash</span>' : ''}</div>
         <div class="eq-cash">${usdEq(cash)}</div>
         <div class="eq-cash-sub">cash como setter · ${s.llamadas.toLocaleString('es-AR')} llamadas</div>
-        <div class="eq-cash-sub">Como closer: <b>${usdEq(cashComoCloser(nombre))}</b> · Total setter + closer: <b>${usdEq(cash + cashComoCloser(nombre))}</b></div>
+        <div class="eq-cash-sub">Como closer: <b>${usdEq(cashComoCloser(nombre))}</b> · Total setter + closer: <b>${usdEq(equipo.ventas.filter(x => mismaPersona(x.setter, nombre) || mismaPersona(x.closer, nombre)).reduce((a, x) => a + (x.cash || 0), 0))}</b></div>
         <div class="vz-gauges">${anilloEq(tasaEq(s.agendadas, s.llamadas), color, 'Agendó')}${anilloEq(tasaEq(s.shows, s.agendadas), color, 'Show')}${anilloEq(tasaEq(s.cierres, s.shows), color, 'Cierre')}</div>
         <div class="vz-cap"><span>Qué pasó con sus llamadas</span><span>${seg.reduce((a, x) => a + x[1], 0).toLocaleString('es-AR')}</span></div>
         ${barraApilada(seg.map(x => ({ valor: x[1], color: COL_LLAMADAS[x[0]], titulo: x[2] + ': ' + x[1] })))}
